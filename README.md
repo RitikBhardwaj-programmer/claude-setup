@@ -108,7 +108,7 @@ This repo is the **source of truth** for my Claude setup. I never edit `~/.claud
 | `personal/settings.permissions.json` | `permissions.allow` rules the installer adds to `settings.json` when missing, plus `retired` rules it removes (it never touches your own): the vault health check and `git -C C:/Users/DELL/Brain` `status`, `log`, `diff`, `add`, `commit -m` and plain `push` (no `push --force` or `reset`), so the unattended weekly brain review does not stop at a prompt. Paths use forward slashes because the Bash tool (Git Bash) drops backslashes | Windows only |
 | `personal/setup.json` | Per-machine paths read by the portable skills (Python, retro notes, notes repo, this repo) | Windows only |
 | `shared/agent-bridge-rules.md` | The short rules block (handoff protocol, one writer per file set, never wrap another vendor's agent) that the Windows installer merges into `~/.codex/AGENTS.md` | Windows only (for now) |
-| `scripts/` | Windows installer logic and the drift check | — |
+| `scripts/` | Windows installer logic and the drift check, plus `quality_proxies.py` (read-only: compares rework signals in `~/.claude/projects` logs before and after a setup change, e.g. `py -3 scripts/quality_proxies.py --before-end 2026-10-23`) | — |
 
 Skills that are links in `~/.claude/skills` (for example `brain-review`, which lives in my Brain vault's git) are managed there; the installer never overwrites a link.
 
