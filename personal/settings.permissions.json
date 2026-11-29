@@ -1,6 +1,16 @@
 {
-  "_comment": "install.ps1 adds the 'allow' entries to permissions.allow in ~/.claude/settings.json when missing, and removes the 'retired' entries; it never touches other rules. check_drift.py reports a missing or a retired one. Why: on 2026-11-22 the unattended weekly-brain-review run stopped at its first Bash call ('Tool permission stream closed before response received'), because nobody could answer the prompt. The rules cover only what that task runs. git is allowed per subcommand, because a ':*' rule is a prefix match: 'git -C <vault>:*' also allowed 'push --force' and 'reset --hard' (PR 31 review). 'push' has no wildcard, so 'push --force' still prompts.",
+  "_comment": "install.ps1 adds the 'allow' entries to permissions.allow in ~/.claude/settings.json when missing, and removes the 'retired' entries; it never touches other rules. check_drift.py reports a missing or a retired one. Why: on 2026-11-22 the unattended weekly-brain-review run stopped at its first Bash call ('Tool permission stream closed before response received'), because nobody could answer the prompt. The rules cover only what that task runs. git is allowed per subcommand, because a ':*' rule is a prefix match: 'git -C <vault>:*' also allowed 'push --force' and 'reset --hard' (PR 31 review). 'push' has no wildcard, so 'push --force' still prompts. Paths use forward slashes: the Bash tool is Git Bash, which drops the backslashes of 'C:\\Users\\...' (the 2026-11-29 run matched the backslash rule, then python could not find the file, exit code 2).",
   "allow": [
+    "Bash(python C:/Users/DELL/Brain/tools/hooks/brain_health.py)",
+    "Bash(git -C C:/Users/DELL/Brain status:*)",
+    "Bash(git -C C:/Users/DELL/Brain log:*)",
+    "Bash(git -C C:/Users/DELL/Brain diff:*)",
+    "Bash(git -C C:/Users/DELL/Brain add:*)",
+    "Bash(git -C C:/Users/DELL/Brain commit -m:*)",
+    "Bash(git -C C:/Users/DELL/Brain push)"
+  ],
+  "retired": [
+    "Bash(git -C C:\\Users\\DELL\\Brain:*)",
     "Bash(python C:\\Users\\DELL\\Brain\\tools\\hooks\\brain_health.py)",
     "Bash(git -C C:\\Users\\DELL\\Brain status:*)",
     "Bash(git -C C:\\Users\\DELL\\Brain log:*)",
@@ -8,8 +18,5 @@
     "Bash(git -C C:\\Users\\DELL\\Brain add:*)",
     "Bash(git -C C:\\Users\\DELL\\Brain commit -m:*)",
     "Bash(git -C C:\\Users\\DELL\\Brain push)"
-  ],
-  "retired": [
-    "Bash(git -C C:\\Users\\DELL\\Brain:*)"
   ]
 }
