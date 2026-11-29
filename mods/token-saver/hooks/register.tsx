@@ -150,6 +150,10 @@ const NOTE =
   'token-saver: many Read/Grep/Glob calls this turn. For broad exploration, ' +
   'use the Explore subagent so the main context stays small.'
 
+export const BATCH_HINT =
+  'token-saver: nothing ran. Send this browser_batch again with "scale": 0.5 on each computer ' +
+  'screenshot or zoom (or an explicit "scale": 1 when full size matters). Set scale yourself in later batches.'
+
 export const register: Register = (on, options) => {
   const warnAt = Number(options.warnTokens) || 200_000
   const exploreAfter = Number(options.exploreAfter) || 8
@@ -160,6 +164,7 @@ export const register: Register = (on, options) => {
   let appSession: string | undefined
   let hookTitle = ''
   let hasNudged = false
+  let hasBatchHinted = false
 
   on('session.start', async ($, e, next) => {
     await $.command.register({ name: 'warm', description: 'Show sessions whose prompt cache is probably still warm' })
@@ -326,20 +331,24 @@ export const register: Register = (on, options) => {
     return next(withScale(e as Record<string, unknown>) as typeof e)
   }).catch(($, e, next) => next(e))
 
+  // A batch is not rewritten: in auto mode the classifier has already judged the model's input, and a
+  // changed input gets no verdict, so the call fails. Instead the first unscaled batch of a turn is
+  // refused with a hint, and the model sends the scaled call itself. Later ones pass unchanged.
   on('tool.call', { tool: 'mcp__Claude_Browser__browser_batch' }, async ($, e, next) => {
-    if (!isShrinkOn || (await read($, isVisual))) return next(e)
+    if (!isShrinkOn || hasBatchHinted || (await read($, isVisual))) return next(e)
     const actions = (e as { actions?: Item[] }).actions
     if (!Array.isArray(actions)) return next(e)
-    const shrunk = actions.map(a =>
-      a && a.name === 'computer' && a.input ? { ...a, input: withScale(a.input) } : a,
-    )
-    return next({ ...e, actions: shrunk } as typeof e)
+    const isUnscaled = actions.some(a => a && a.name === 'computer' && a.input && withScale(a.input) !== a.input)
+    if (!isUnscaled) return next(e)
+    hasBatchHinted = true
+    return { deny: BATCH_HINT }
   }).catch(($, e, next) => next(e))
 
   // ---- D: Explore nudge (main agent only) ----
   on('prompt.submit', async ($, e, next) => {
     reads = 0
     hasNudged = false
+    hasBatchHinted = false
     return next(e)
   }).catch(($, e, next) => next(e))
 

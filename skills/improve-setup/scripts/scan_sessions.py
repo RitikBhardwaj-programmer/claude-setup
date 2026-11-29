@@ -9,7 +9,7 @@ for entries at or after --since:
   - user rejections of tool calls (with the user's feedback text), plan rejections (ExitPlanMode)
   - timeouts, retry loops (same command 3+ times), "user hasn't heard from you" reminders (slow, quiet work)
   - skills invoked, most edited files
-  - signals repeated in 2+ sessions
+  - signals repeated in 2+ sessions (a fork or /clear copy is read after its parent; copied messages count once)
 Snippets are short and redacted (secret patterns, e-mail addresses). Transcripts are never modified.
 """
 import argparse
@@ -80,11 +80,40 @@ def project_name(folder):
     return parts[-1].replace("-", " ") if parts else folder
 
 
-def scan_file(path, since):
+def parent_of(path, head=50):
+    """Return (parent session id, via) from a fork's 'derived-from' record near the top, else None."""
+    with path.open(encoding="utf-8", errors="replace") as fh:
+        for i, line in enumerate(fh):
+            if i >= head:
+                break
+            if '"derived-from"' not in line:
+                continue
+            try:
+                srcs = json.loads(line).get("sessions") or []
+            except ValueError:
+                continue
+            if srcs and isinstance(srcs[0], dict) and srcs[0].get("id"):
+                return srcs[0]["id"], srcs[0].get("via", "derived")
+    return None
+
+
+def order_parents_first(files):
+    """Sort so a parent transcript is scanned before its forks (forks copy the parent's messages)."""
+    parents = {f.stem: parent_of(f) for f in files}
+
+    def depth(stem, seen=()):
+        p = parents.get(stem)
+        return 0 if not p or p[0] in seen else 1 + depth(p[0], seen + (stem,))
+
+    return sorted(files, key=lambda f: (depth(f.stem), str(f))), parents
+
+
+def scan_file(path, since, seen_uuids=None, parent=None):
     s = {"session": path.stem, "project": project_name(path.parent.name), "title": "", "tools": 0,
          "errors": [], "rejections": [], "plan_rejections": 0, "timeouts": 0, "quiet_reminders": 0,
-         "bg_failures": [],
+         "bg_failures": [], "fork_of": (f"{parent[1]} of {parent[0][:8]}" if parent else ""), "copied": 0,
          "skills": Counter(), "edits": Counter(), "commands": Counter(), "first": None, "last": None}
+    seen_uuids = set() if seen_uuids is None else seen_uuids
     tool_names = {}
     with path.open(encoding="utf-8", errors="replace") as fh:
         for line in fh:
@@ -100,6 +129,17 @@ def scan_file(path, since):
             ts = parse_ts(o.get("timestamp", ""))
             if ts is None or ts < since:
                 continue
+            uid = o.get("uuid")
+            if uid and uid in seen_uuids:
+                # A message copied from an earlier transcript (fork): already counted there. Keep tool
+                # names so this session's own results that answer a copied call still get a name.
+                s["copied"] += 1
+                for b in (o.get("message") or {}).get("content") or []:
+                    if isinstance(b, dict) and b.get("type") == "tool_use":
+                        tool_names[b.get("id")] = b.get("name", "")
+                continue
+            if uid:
+                seen_uuids.add(uid)
             s["first"] = s["first"] or ts
             s["last"] = ts
             if t == "attachment":
@@ -162,7 +202,9 @@ def main():
     if a.session:
         files = [f for f in files if f.stem == a.session]
     files = [f for f in files if datetime.fromtimestamp(f.stat().st_mtime, timezone.utc) >= since]
-    sessions = [s for s in (scan_file(f, since) for f in files) if s]
+    files, parents = order_parents_first(files)
+    seen = set()  # message uuids already counted, so a fork's copied history is not counted twice
+    sessions = [s for s in (scan_file(f, since, seen, parents.get(f.stem)) for f in files) if s]
 
     if a.json:
         out = [{**s, "first": str(s["first"]), "last": str(s["last"]), "skills": dict(s["skills"]),
@@ -179,15 +221,19 @@ def main():
             sig_example.setdefault(key, snip)
 
     print(f"# Session scan since {a.since}\n")
-    print(f"{len(sessions)} session(s); {sum(s['tools'] for s in sessions)} tool calls; "
+    forks = [s for s in sessions if s["fork_of"]]
+    print(f"{len(sessions)} session(s) ({len(forks)} derived by fork or /clear; copied messages counted once); "
+          f"{sum(s['tools'] for s in sessions)} tool calls; "
           f"{sum(len(s['errors']) for s in sessions)} errored results; "
           f"{sum(len(s['rejections']) for s in sessions)} rejections.\n")
     print("## Sessions\n")
-    print("| Session | Project | Title | Tools | Errors | Rejections (plan) | Timeouts | Quiet reminders |")
-    print("|---|---|---|---|---|---|---|---|")
+    print("| Session | Project | Title | Derived from | Tools | Errors | Rejections (plan) | Timeouts | Quiet reminders |")
+    print("|---|---|---|---|---|---|---|---|---|")
     for s in sorted(sessions, key=lambda x: x["first"]):
-        print(f"| {s['session'][:8]} | {s['project']} | {redact(s['title'], 50)} | {s['tools']} | {len(s['errors'])} | "
-              f"{len(s['rejections'])} ({s['plan_rejections']}) | {s['timeouts']} | {s['quiet_reminders']} |")
+        fork = f"{s['fork_of']} ({s['copied']} copied, skipped)" if s["fork_of"] else ""
+        print(f"| {s['session'][:8]} | {s['project']} | {redact(s['title'], 50)} | {fork} | {s['tools']} | "
+              f"{len(s['errors'])} | {len(s['rejections'])} ({s['plan_rejections']}) | {s['timeouts']} | "
+              f"{s['quiet_reminders']} |")
 
     print("\n## Errors grouped by signature (most frequent first)\n")
     for key, n in sig_count.most_common(20):

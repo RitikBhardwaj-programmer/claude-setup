@@ -35,5 +35,6 @@ I have GitHub Student Developer Pack benefits. The list of claimed and still-unc
 ## Claude setup repo
 My Claude Code setup (CLAUDE.md, skills, hooks, hook settings) is managed in the git repo `C:\Users\DELL\claude-setup`; it is the source of truth.
 - Change files in the repo, never directly in `~/.claude`. Shared, portable parts go at the top level (they also install on my friend's Mac); anything with this PC's paths or my personal data goes under `personal/`.
+- Before editing, and again after a PR merges: `git switch main`, `git pull`, rerun the installer. A checkout left on a merged branch installs an old setup.
 - Then run `powershell -ExecutionPolicy Bypass -File C:\Users\DELL\claude-setup\install.ps1`, check `py -3 C:\Users\DELL\claude-setup\scripts\check_drift.py` reports no drift, commit and push.
 - Per-machine paths live in `~/.claude/setup.json` (from `personal/setup.json`); portable skills read it.
