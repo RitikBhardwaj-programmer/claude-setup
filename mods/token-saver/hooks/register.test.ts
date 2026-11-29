@@ -46,24 +46,63 @@ test('C: scale is added, an explicit scale is kept', async ($, on) => {
   expect(seen[3]?.scale).toBe(undefined)
 })
 
-test('C: browser_batch items get the same rule', async ($, on) => {
-  let got: { actions?: { name: string; input: Record<string, unknown> }[] } = {}
+const BATCH = 'mcp__Claude_Browser__browser_batch'
+const unscaled = [
+  { name: 'computer', input: { action: 'screenshot' } },
+  { name: 'navigate', input: { url: 'x' } },
+]
+
+// A batch is never rewritten (auto mode's verdict covers only the input the model sent).
+test('C: an unscaled browser_batch is refused once per turn with a hint, never rewritten', async ($, on) => {
+  const seen: { actions?: { input: Record<string, unknown> }[] }[] = []
   on('tool.call', (_, e) => {
-    got = e as typeof got
+    seen.push(e as (typeof seen)[number])
+    return { result: {} }
+  })
+  on('prompt.submit', (_, e) => ({ text: e.text }))
+
+  const first = await $.tool.call({ tool: BATCH, actions: unscaled })
+  expect('deny' in first && first.deny).toContain('"scale": 0.5')
+  expect(seen.length).toBe(0)
+
+  const second = await $.tool.call({ tool: BATCH, actions: unscaled })
+  expect('deny' in second).toBe(false)
+  expect(seen[0]?.actions?.[0]?.input.scale).toBe(undefined)
+
+  await $.prompt.submit({ text: 'next turn' })
+  const third = await $.tool.call({ tool: BATCH, actions: unscaled })
+  expect('deny' in third && third.deny).toContain('"scale": 0.5')
+})
+
+test('C: a scaled batch, or one with no screenshot, passes unchanged', async ($, on) => {
+  const seen: { actions?: { input: Record<string, unknown> }[] }[] = []
+  on('tool.call', (_, e) => {
+    seen.push(e as (typeof seen)[number])
     return { result: {} }
   })
 
-  await $.tool.call({
-    tool: 'mcp__Claude_Browser__browser_batch',
+  const scaled = await $.tool.call({
+    tool: BATCH,
     actions: [
-      { name: 'computer', input: { action: 'screenshot' } },
-      { name: 'computer', input: { action: 'screenshot', scale: 0.8 } },
-      { name: 'navigate', input: { url: 'x' } },
+      { name: 'computer', input: { action: 'screenshot', scale: 0.5 } },
+      { name: 'computer', input: { action: 'zoom', region: [0, 0, 5, 5], scale: 1 } },
+      { name: 'computer', input: { action: 'left_click', coordinate: [1, 2] } },
     ],
   })
-  expect(got.actions?.[0]?.input.scale).toBe(0.5)
-  expect(got.actions?.[1]?.input.scale).toBe(0.8)
-  expect(got.actions?.[2]?.input.scale).toBe(undefined)
+  const noShot = await $.tool.call({ tool: BATCH, actions: [{ name: 'navigate', input: { url: 'x' } }] })
+  const broken = await $.tool.call({ tool: BATCH, actions: 'not a list' })
+  expect('deny' in scaled || 'deny' in noShot || 'deny' in broken).toBe(false)
+  expect(seen.length).toBe(3)
+  expect(seen[0]?.actions?.[1]?.input.scale).toBe(1)
+})
+
+test('C: visual mode lets an unscaled batch through', async ($, on) => {
+  on('skill.prompt', (_, e) => ({ text: e.text }))
+  on('tool.call', () => ({ result: {} }))
+
+  await $.skill.prompt({ skill: 'ui-design', text: 'x' })
+  const ran = await $.tool.call({ tool: BATCH, actions: unscaled })
+  expect('deny' in ran).toBe(false)
 })
 
 test('C: visual mode (ui-design skill) skips the scale', async ($, on) => {
