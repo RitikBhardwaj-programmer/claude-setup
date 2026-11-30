@@ -9,6 +9,14 @@ Paid tokens are limited. The bill is roughly **context size × number of turns �
 
 Model scores and prices: `references/models.md`. Read it each time you write a card.
 
+## The plan the card goes into
+For a medium or large task, plan before editing, scaled to the task:
+- **Goal** (1–3 sentences, with the spec reference if any) and **Files** that change or get created, and why.
+- **Changes:** the order of steps (typically data/models → backend → frontend → integration). **Reuse:** existing code to build on.
+- **Risks:** breaking changes, migrations, security, edge cases. **Verification:** tests, commands and manual checks, mapped to the acceptance criteria.
+- **Assumptions and open questions.**
+- **Routing card** (Steps 1–4 below). The user approves the plan and the card together, once.
+
 ## Step 1: Split the task into phases
 
 Typical phases: **explore** (find files, read docs), **plan / design**, **build** (implement an approved plan), **mechanical** (renames, formatting, boilerplate), **review**, **research** (web or long documents). Skip the phases the task does not have.

@@ -2,7 +2,6 @@
 import filecmp
 import json
 import os
-import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -32,18 +31,34 @@ PORTABLE_SKILLS = ["agent-handoff", "context-handoff", "explain", "intuition", "
 RULES_BLOCK_FILE = REPO / "shared" / "agent-bridge-rules.md"
 # Paths (relative to ~/.claude) that the repo once installed and has since removed. The installer backs each one up
 # and deletes it; check_drift.py reports any that is still there. Links/junctions are never touched.
-RETIRED_PATHS = ["skills/context-handoff-deep", "hooks/route_check.py"]
+RETIRED_PATHS = ["skills/context-handoff-deep", "hooks/route_check.py", "rules/graphify.md"]
 BLOCK_START, BLOCK_END = "<!-- agent-bridge:start -->", "<!-- agent-bridge:end -->"
 
 
+CLAUDE_MD_SOURCES = [REPO / "shared" / "CLAUDE.md"]
+PERSONAL_CLAUDE_MD = PERSONAL / "CLAUDE.personal.md"
+STUB_HEADER = ("<!-- Installed by claude-setup. It imports the rule files from the repo checkout; "
+               "edit those, not this file. -->\n")
+
+
+def _import_ref(p: Path) -> str:
+    try:
+        return "~/" + p.relative_to(HOME).as_posix()
+    except ValueError:
+        return p.as_posix()
+
+
 def compose_claude_md(with_personal: bool) -> str:
-    """The CLAUDE.md that should be installed: shared rules, plus the personal part on this PC."""
-    shared = (REPO / "CLAUDE.md").read_text(encoding="utf-8").replace("\r\n", "\n").rstrip("\n") + "\n"
-    if not with_personal:
-        return shared
-    personal = (PERSONAL / "CLAUDE.personal.md").read_text(encoding="utf-8").replace("\r\n", "\n")
-    personal = re.sub(r"\A\s*<!--.*?-->\s*", "", personal, flags=re.S)  # repo-only note, not for Claude
-    return shared + "\n" + personal.rstrip("\n") + "\n"
+    """The ~/.claude/CLAUDE.md to install: @-imports of the repo's rule files, so the checkout holds the only copy.
+
+    User-level imports load without an approval dialog. A path with a space would need escaping, so then the
+    rule files are copied in as text instead (the old behaviour).
+    """
+    files = CLAUDE_MD_SOURCES + ([PERSONAL_CLAUDE_MD] if with_personal else [])
+    refs = [_import_ref(p) for p in files]
+    if any(" " in r for r in refs):
+        return "\n".join(p.read_text(encoding="utf-8").replace("\r\n", "\n").rstrip("\n") + "\n" for p in files)
+    return STUB_HEADER + "".join(f"@{r}\n" for r in refs)
 
 
 def retired_present() -> list:

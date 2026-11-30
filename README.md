@@ -2,7 +2,7 @@
 
 This is my setup for **Claude Code** (the version of Claude that can work with files and code on your computer). It contains:
 
-- **`CLAUDE.md`**: my rulebook. Claude reads it at the start of every conversation and follows it, a bit like a job contract for an assistant. It makes Claude plan first, avoid guessing, test its work and never delete your stuff without asking.
+- **`shared/CLAUDE.md`**: my rulebook. Claude reads it at the start of every conversation and follows it, a bit like a job contract for an assistant. It makes Claude plan first, avoid guessing, test its work and never delete your stuff without asking.
 - **16 skills** (recipe cards Claude pulls out when a certain kind of job comes up):
 
 | Skill | What it does | How to use it |
@@ -25,7 +25,8 @@ This is my setup for **Claude Code** (the version of Claude that can work with f
 
 - **1 helper agent** (a second Claude with its own fresh memory that does one job and reports back):
   - **design-review**: checks a finished screen like a senior designer would (flows, three screen sizes, polish, accessibility, error and empty states) and lists problems from "Blocker" to "Nit". It only reports; it never changes your code. Adapted from [OneRedOak/claude-code-workflows](https://github.com/OneRedOak/claude-code-workflows) (MIT licence).
-- **Rule files** in `rules/` (extra rulebook pages for one topic, e.g. `graphify.md`). The installer copies them to `~/.claude/rules/`, and Claude reads them in every session, like `CLAUDE.md`. This keeps the main rulebook short.
+- **The rulebook** is `shared/CLAUDE.md` (plus `personal/CLAUDE.personal.md` on my PC). The installer writes a `~/.claude/CLAUDE.md` that only imports these files with `@path` lines, so the repo checkout is the one copy. It is not at the repo root, so a session in this repo does not load it twice.
+- **Rule files** in `rules/` (extra rulebook pages for one topic; none at the moment). The installer copies them to `~/.claude/rules/`, and Claude reads them in every session. The graphify rule (`shared/graphify-rule.md`) now goes only into the repos that have a graph, as a `CLAUDE.local.md`.
 - **3 plugins** (a ready-made add-on; two from Anthropic's official plugin store, one from this repo):
   - **frontend-design**: Anthropic's own design skill that pushes Claude towards bold, distinctive designs instead of the average look. The installer adds it for you with `claude plugin install`.
   - **claude-security**: Anthropic's multi-agent vulnerability scanner. Run `/claude-security` in a repo to scan it and get a report (and optional patch files you apply yourself).
@@ -84,9 +85,9 @@ bash ~/claude-setup/install.sh
 ## Good to know
 
 - **graphify needs Python 3** (a programming language some tools are built with; most Macs already have it). The skill installs what it needs the first time you use it. If that fails, run `pip3 install graphifyy`.
-- **Make it yours:** `~/.claude/CLAUDE.md` is just a text file. Open it with `open -e ~/.claude/CLAUDE.md` and change any rule you like.
+- **Make it yours:** `~/.claude/CLAUDE.md` only imports `shared/CLAUDE.md` from this folder (an `@path` line), so edit that file: `open -e shared/CLAUDE.md`. A change works in the next new session, with no reinstall. To keep your own copy instead, replace the `@` line in `~/.claude/CLAUDE.md` with your rules.
 - **Optional settings I use:** dark theme, and automatic updates to the newest Claude version. You can set these in the app's Settings.
-- **Graphify rule in CLAUDE.md:** the rulebook tells Claude to use the project mind-map when one exists. If a project doesn't have one, Claude just works normally.
+- **Graphify rule:** to make Claude use a project's mind-map first, copy `shared/graphify-rule.md` into that project's `CLAUDE.md` (or a `CLAUDE.local.md` that git ignores). Other projects don't pay for the rule.
 
 ---
 
@@ -96,11 +97,11 @@ This repo is the **source of truth** for my Claude setup. I never edit `~/.claud
 
 | Path | What it is | Installed on |
 |---|---|---|
-| `CLAUDE.md`, `skills/` | Shared rulebook and portable skills | Mac and Windows |
+| `shared/CLAUDE.md`, `skills/` | Shared rulebook (imported by `~/.claude/CLAUDE.md`) and portable skills | Mac and Windows |
 | `agents/` | Shared subagents (design-review), copied to `~/.claude/agents/` | Mac and Windows |
 | `PLUGINS` in `scripts/setup_lib.py` and `install.sh` | Marketplace plugins the installers add with `claude plugin install` (frontend-design, claude-security, token-saver); keep both lists the same | Mac and Windows |
 | `mods/token-saver/`, `.claude-plugin/marketplace.json` | The token-saver mod (bump `version` in its plugin.json with every edit, or the installed copy stays old; `check_drift.py` flags it), and this repo as a local marketplace (`claude-setup`) that lists it | Mac and Windows |
-| `personal/CLAUDE.personal.md` | My personal rules (explanation style, Windows shell, Brain vault, this workflow), appended to `CLAUDE.md` | Windows only |
+| `personal/CLAUDE.personal.md` | My personal rules (explanation style, Windows shell, Brain vault, this workflow), imported after `shared/CLAUDE.md` | Windows only |
 | `personal/skills/` | Skills tied to my projects (lab-experiment-log) | Windows only |
 | `personal/hooks/`, `personal/settings.hooks.json` | Hook scripts (PDF router, secret scan before publishing, long-heredoc guard, agent-desktop guard, retro nudge, handoff reminder) and their registration | Windows only |
 | `personal/settings.skill-overrides.json` | The `skillOverrides` block of `settings.json`: skills listed to Claude by name only, to save tokens on every response | Windows only |
