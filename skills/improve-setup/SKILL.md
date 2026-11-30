@@ -30,7 +30,12 @@ You turn real friction into lasting fixes. You **propose first** and build only 
    `PY SK/scripts/scan_sessions.py --since <covers_until>`
    It reports tool calls, error signatures (with "repeated in 2+ sessions" flags), rejections with the user's words, failed background tasks, retry loops, quiet stretches, skills used and most edited files. Snippets are redacted. Read the sessions further only when a signal is unclear.
 3. **Notes:** earlier retro notes (open, deferred and rejected items) and, if a notes repo exists, its gotcha, decision and log files and project memory.
-4. **Current setup:**
+4. **Measurements** (every retro). `D` is the date of the previous note's `covers_until` (no note: the start of the window). `S` is 28 days before `D`.
+   - `PY SK/scripts/quality_proxies.py --since <S> --before-end <D>`
+   - `PY SK/scripts/tokens_by_period.py --since <S> --before-end <D>`
+
+   AFTER starts the day after `D`. If it holds no turns yet (the previous retro was today), say so. Read the numbers as warning signs: the project and model mix change between periods, so check them before you blame the setup.
+5. **Current setup:**
    - `~/.claude/CLAUDE.md` (line count; it must stay ≤ ~200);
    - project `CLAUDE.md` files;
    - `~/.claude/skills/*/SKILL.md`;
@@ -72,6 +77,12 @@ For each item:
    - **Scripts and skills:** run them on real inputs, and compare the output with known facts.
    - **CLAUDE.md:** check it is valid UTF-8 with no mojibake (no `â€`, `â†`), and check the line count.
    - **Settings:** they must parse as JSON, and every hook they list must exist. Back them up first.
+
+   **Before keeping a new skill or rule** (do this before step 4): it can lower results and raise cost, so replay real work with and without it.
+   - Pick 3–5 past prompts that it should help with, each with its folder. Use relative paths. Pick prompts that run unattended and change nothing outside their folder. Put them in a JSON file (format at the top of `SK/scripts/ab_replay.py`).
+   - Config A is the current `~/.claude`. Config B is a copy of it, outside any repo and without `projects/`, `file-history/` and `backups/`, with only that one item added or removed. The copy holds credentials: delete it after the test, or leave `.credentials.json` out and set `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`). Hook commands in its `settings.json` still run the scripts in `~/.claude`.
+   - `PY SK/scripts/ab_replay.py prompts.json --b <B> --dry-run`. Then tell the user the number of runs (prompts × 3 × 2) and get a yes, because replays cost real tokens. Run it again without `--dry-run`.
+   - Read `answers/` before `key.json`, so you judge each answer without knowing its config. Keep the item only if the answers are better, or equal at a lower cost. Put the table and the decision in the retro note.
 4. **Install:** with a setup repo, run `setup_install`, then `setup_check`; it must report "in sync".
 5. **Secrets check:** no passwords, tokens or personal data in any new file or snippet, and nothing personal in the setup repo's shared part.
 6. **Commit only this run's files:**
@@ -80,7 +91,7 @@ For each item:
 7. Report each item as built + verified, or not built and why. With a setup repo, an item is "built" only when it is on the default branch and installed. Until then, report it as "built, not merged" and name the branch or PR.
 
 ## 8. Record
-1. Copy `SK/retro-template.md` to `<retros_dir>/YYYY-MM-DD <topic>.md`. Fill it in, with `covers_since` and `covers_until` and every finding's decision: approved and built / built, not merged / approved, not built / rejected / deferred.
+1. Copy `SK/retro-template.md` to `<retros_dir>/YYYY-MM-DD <topic>.md`. Fill it in, with `covers_since` and `covers_until`, the output of both measurement scripts and every finding's decision: approved and built / built, not merged / approved, not built / rejected / deferred.
 2. With a notes repo: add one line to `notes_log` and commit with `commit_own.py`.
 3. Reply with a 3–6 line summary and the note path.
 
