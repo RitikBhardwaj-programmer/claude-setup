@@ -11,7 +11,7 @@ human message to the next (app, hook and notification messages are skipped).
   tool_err/call  tool_result is_error per tool call, without hook blocks and permission denials
 
 Usage:
-  py -3 scripts/quality_proxies.py --before-end 2026-10-23 [--after-start 2026-10-25] [--since 2026-09-16]
+  python3 quality_proxies.py --before-end 2026-10-23 [--after-start 2026-10-25] [--since 2026-09-16]     (py -3 on Windows)
   ... --audit 30     print random flagged / unflagged next messages to check the correction regex
   ... --errors       break tool errors down by tool and error kind
 Limits: the project mix and model mix change between periods (both are printed), and nothing here
@@ -225,21 +225,32 @@ def audit(turns, n):
     for t in random.sample(neg, min(n, len(neg))): print(" -", t["day"], repr(t["next"][:150]))
 
 
-def main():
-    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+def period_args(ap):
+    """The three period options, shared with tokens_by_period.py."""
     ap.add_argument("--before-end", required=True, type=date.fromisoformat, help="last day of BEFORE, e.g. the day a change landed")
     ap.add_argument("--after-start", type=date.fromisoformat, help="first day of AFTER (default: the day after --before-end)")
     ap.add_argument("--since", type=date.fromisoformat, help="first day of BEFORE (default: all older logs)")
-    ap.add_argument("--audit", type=int, metavar="N", help="print N random flagged and unflagged messages")
-    ap.add_argument("--errors", action="store_true", help="break tool errors down by tool and kind")
-    a = ap.parse_args()
+
+
+def periods(ap, a):
+    """(function: local day -> "BEFORE" / "AFTER" / None, header line) for the parsed period options."""
     b_end = a.before_end.isoformat()
     a_start = (a.after_start or a.before_end + timedelta(days=1)).isoformat()
     since = a.since.isoformat() if a.since else ""
     if a_start <= b_end: ap.error("--after-start must be after --before-end")
     period_of = lambda d: None if not d else "BEFORE" if since <= d <= b_end else "AFTER" if d >= a_start else None
+    return period_of, f"BEFORE = {since or 'start'} .. {b_end}   AFTER = {a_start} .. now   logs: {ROOT}"
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    period_args(ap)
+    ap.add_argument("--audit", type=int, metavar="N", help="print N random flagged and unflagged messages")
+    ap.add_argument("--errors", action="store_true", help="break tool errors down by tool and kind")
+    a = ap.parse_args()
+    period_of, header = periods(ap, a)
     turns, errs, calls, models, excluded = read_logs(period_of)
-    print(f"BEFORE = {since or 'start'} .. {b_end}   AFTER = {a_start} .. now   logs: {ROOT}")
+    print(header)
     if a.audit: audit(turns, a.audit)
     elif a.errors: errors(errs, calls, excluded)
     else: report(turns, calls, models)

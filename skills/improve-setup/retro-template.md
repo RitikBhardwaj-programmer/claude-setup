@@ -15,6 +15,17 @@ covers_until: <ISO time with zone>
 - Window: <since> → <until>; <N> sessions, <N> tool calls, <N> errored results, <N> rejections.
 - Sources: current session, `scan_sessions.py`, vault notes <list>.
 
+## Measurements (4 weeks to <previous retro date> vs since then)
+`quality_proxies.py` (signal table and confounders):
+```
+<paste>
+```
+`tokens_by_period.py` (whole output):
+```
+<paste>
+```
+Reading: <1–3 sentences: what moved, and whether the project or model mix explains it.>
+
 ## Findings
 | # | Finding | Evidence | Root cause | Change | Target | Decision |
 |---|---|---|---|---|---|---|
