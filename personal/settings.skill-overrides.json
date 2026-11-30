@@ -1,5 +1,5 @@
 {
-  "_comment": "skillOverrides block of ~/.claude/settings.json (install.ps1 writes it, check_drift.py checks it). name-only = Claude sees the name but not the description; the skill still runs by name and stays in the / menu. Chosen 2026-10-23 from 0 uses in 554 session logs, to cut the skill listing re-read on every response.",
+  "_comment": "skillOverrides block of ~/.claude/settings.json (install.ps1 writes it, check_drift.py checks it). name-only = Claude sees the name but not the description; the skill still runs by name and stays in the / menu. Chosen 2026-10-23 from 0 uses in 554 session logs, to cut the skill listing re-read on every response. Added 2026-11-30 (setup report item 4: 0 uses in all logs): ambition, dimensional-drawing, dimensional-drawing-motion, desktop-control.",
   "skillOverrides": {
     "improve-setup": "name-only",
     "lab-experiment-log": "name-only",
@@ -12,6 +12,10 @@
     "init": "name-only",
     "security-review": "name-only",
     "keybindings-help": "name-only",
-    "run": "name-only"
+    "run": "name-only",
+    "ambition": "name-only",
+    "dimensional-drawing": "name-only",
+    "dimensional-drawing-motion": "name-only",
+    "desktop-control": "name-only"
   }
 }

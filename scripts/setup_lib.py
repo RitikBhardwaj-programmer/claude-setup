@@ -2,7 +2,6 @@
 import filecmp
 import json
 import os
-import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -30,17 +29,42 @@ GEMINI_SIDECAR_JSON = GEMINI_CONFIG / "sidecars" / "handoff-watcher" / "sidecar.
 # Skills with no Claude-only tool calls (checked by grep), so Antigravity can load them from ~/.claude/skills.
 PORTABLE_SKILLS = ["agent-handoff", "context-handoff", "explain", "intuition", "youtube-transcript"]
 RULES_BLOCK_FILE = REPO / "shared" / "agent-bridge-rules.md"
+# Paths (relative to ~/.claude) that the repo once installed and has since removed. The installer backs each one up
+# and deletes it; check_drift.py reports any that is still there. Links/junctions are never touched.
+RETIRED_PATHS = ["skills/context-handoff-deep", "hooks/route_check.py", "rules/graphify.md"]
 BLOCK_START, BLOCK_END = "<!-- agent-bridge:start -->", "<!-- agent-bridge:end -->"
 
 
+CLAUDE_MD_SOURCES = [REPO / "shared" / "CLAUDE.md"]
+PERSONAL_CLAUDE_MD = PERSONAL / "CLAUDE.personal.md"
+STUB_HEADER = ("<!-- Installed by claude-setup. It imports the rule files from the repo checkout; "
+               "edit those, not this file. -->\n")
+
+
+def _import_ref(p: Path) -> str:
+    try:
+        return "~/" + p.relative_to(HOME).as_posix()
+    except ValueError:
+        return p.as_posix()
+
+
 def compose_claude_md(with_personal: bool) -> str:
-    """The CLAUDE.md that should be installed: shared rules, plus the personal part on this PC."""
-    shared = (REPO / "CLAUDE.md").read_text(encoding="utf-8").replace("\r\n", "\n").rstrip("\n") + "\n"
-    if not with_personal:
-        return shared
-    personal = (PERSONAL / "CLAUDE.personal.md").read_text(encoding="utf-8").replace("\r\n", "\n")
-    personal = re.sub(r"\A\s*<!--.*?-->\s*", "", personal, flags=re.S)  # repo-only note, not for Claude
-    return shared + "\n" + personal.rstrip("\n") + "\n"
+    """The ~/.claude/CLAUDE.md to install: @-imports of the repo's rule files, so the checkout holds the only copy.
+
+    User-level imports load without an approval dialog. A path with a space would need escaping, so then the
+    rule files are copied in as text instead (the old behaviour).
+    """
+    files = CLAUDE_MD_SOURCES + ([PERSONAL_CLAUDE_MD] if with_personal else [])
+    refs = [_import_ref(p) for p in files]
+    # A git worktree (.git is a file) is temporary: importing from it would lose every rule when it is removed.
+    if any(" " in r for r in refs) or (REPO / ".git").is_file():
+        return "\n".join(p.read_text(encoding="utf-8").replace("\r\n", "\n").rstrip("\n") + "\n" for p in files)
+    return STUB_HEADER + "".join(f"@{r}\n" for r in refs)
+
+
+def retired_present() -> list:
+    """RETIRED_PATHS entries that still exist in ~/.claude (not links)."""
+    return [r for r in RETIRED_PATHS if (DEST / r).exists() and not is_link(DEST / r)]
 
 
 def skill_sources(with_personal: bool):
@@ -260,6 +284,11 @@ def drift(with_personal: bool):
     have = live_md.read_text(encoding="utf-8").replace("\r\n", "\n") if live_md.is_file() else ""
     if want != have:
         found.append("CLAUDE.md differs from the composed repo version")
+    for line in have.splitlines():
+        if line.startswith("@"):
+            target = Path(line[1:].strip().replace("~/", str(HOME).replace("\\", "/") + "/", 1))
+            if not target.is_file():
+                found.append(f"CLAUDE.md imports {line[1:].strip()}, which does not exist (rules not loaded)")
     srcs = skill_sources(with_personal)
     for name, src in srcs.items():
         if is_link(DEST / "skills" / name):
@@ -269,8 +298,12 @@ def drift(with_personal: bool):
             found.append(f"skills/{name}: {d}")
     live_skills = ({p.name for p in (DEST / "skills").iterdir() if p.is_dir() and not is_link(p)}
                    if (DEST / "skills").is_dir() else set())
+    retired = set(retired_present())
+    for r in sorted(retired):
+        found.append(f"{r}: retired by the repo but still in ~/.claude (run the installer)")
     for extra in sorted(live_skills - set(srcs) - {"synced"}):
-        found.append(f"skills/{extra}: exists in ~/.claude but not in the repo")
+        if f"skills/{extra}" not in retired:
+            found.append(f"skills/{extra}: exists in ~/.claude but not in the repo")
     for a in agent_sources():
         live = DEST / "agents" / a.name
         if not live.is_file() or live.read_bytes().replace(b"\r\n", b"\n") != a.read_bytes().replace(b"\r\n", b"\n"):
@@ -282,7 +315,8 @@ def drift(with_personal: bool):
             found.append(f"rules/{name}: missing or changed in ~/.claude")
     live_rules = {p.name for p in (DEST / "rules").glob("*.md")} if (DEST / "rules").is_dir() else set()
     for extra in sorted(live_rules - set(rules)):
-        found.append(f"rules/{extra}: exists in ~/.claude but not in the repo")
+        if f"rules/{extra}" not in retired:
+            found.append(f"rules/{extra}: exists in ~/.claude but not in the repo")
     have = installed_plugins()
     if have is None:
         found.append("plugins: cannot check (the `claude` CLI is not on PATH)")

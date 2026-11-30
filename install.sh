@@ -5,7 +5,10 @@ set -euo pipefail
 
 SRC="$(cd "$(dirname "$0")" && pwd)"
 DEST="$HOME/.claude"
-SKILLS="context-handoff context-handoff-deep graphify llm-council explain report-publisher vendor-requirements-spec improve-setup intuition youtube-transcript route ui-design dimensional-drawing dimensional-drawing-motion"
+SKILLS="context-handoff graphify llm-council explain report-publisher vendor-requirements-spec improve-setup intuition youtube-transcript route ui-design dimensional-drawing dimensional-drawing-motion"
+# Skills the repo once installed and has removed: backed up, then deleted (keep in sync with RETIRED_PATHS in scripts/setup_lib.py)
+RETIRED_SKILLS="context-handoff-deep"
+RETIRED_RULES="graphify.md"
 PLUGINS="frontend-design@claude-plugins-official claude-security@claude-plugins-official token-saver@claude-setup"  # keep in sync with PLUGINS in scripts/setup_lib.py
 BACKUP="$DEST/backups/pre-shared-setup-$(date +%Y%m%d-%H%M%S)"
 
@@ -27,6 +30,11 @@ for s in $SKILLS; do
     backup "$DEST/skills/$s" "$BACKUP/skills/$s"
   fi
 done
+for s in $RETIRED_SKILLS; do
+  if [ -d "$DEST/skills/$s" ] && [ ! -L "$DEST/skills/$s" ]; then
+    backup "$DEST/skills/$s" "$BACKUP/skills/$s"
+  fi
+done
 for f in "$SRC"/agents/*.md; do
   a="$(basename "$f")"
   if [ -f "$DEST/agents/$a" ]; then
@@ -44,7 +52,30 @@ for f in "$SRC"/rules/*.md; do
 done
 
 # 2. Install
-cp "$SRC/CLAUDE.md" "$DEST/CLAUDE.md"
+# ~/.claude/CLAUDE.md imports the rulebook from this checkout (no copy to keep in sync).
+# An import path with a space would need escaping, so then the file is copied instead.
+case "$SRC" in
+  "$HOME"/*) ref="~/${SRC#"$HOME"/}/shared/CLAUDE.md" ;;
+  *) ref="$SRC/shared/CLAUDE.md" ;;
+esac
+# A git worktree (.git is a file) is temporary, so copy from it instead of importing.
+[ -f "$SRC/.git" ] && ref="$ref (worktree)"
+case "$ref" in
+  *" "*) cp "$SRC/shared/CLAUDE.md" "$DEST/CLAUDE.md" ;;
+  *) printf '<!-- Installed by claude-setup. It imports the rule files from the repo checkout; edit those, not this file. -->\n@%s\n' "$ref" > "$DEST/CLAUDE.md" ;;
+esac
+for r in $RETIRED_RULES; do
+  if [ -f "$DEST/rules/$r" ]; then
+    mkdir -p "$BACKUP/rules"
+    backup "$DEST/rules/$r" "$BACKUP/rules/$r"
+    rm -f "$DEST/rules/$r"
+  fi
+done
+for s in $RETIRED_SKILLS; do
+  if [ -d "$DEST/skills/$s" ] && [ ! -L "$DEST/skills/$s" ]; then
+    rm -rf "$DEST/skills/$s"
+  fi
+done
 for s in $SKILLS; do
   rm -rf "$DEST/skills/$s"
   cp -R "$SRC/skills/$s" "$DEST/skills/$s"

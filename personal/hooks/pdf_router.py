@@ -7,8 +7,8 @@ Picks the best way for Claude to read a PDF:
   - small details (handwriting, drawings, tiny labels) -> render a zoomed PNG and Read the image
 
 Subcommands:
-  pretool          PreToolUse hook for Read (JSON on stdin)
-  prompt           UserPromptSubmit hook (JSON on stdin)
+  pretool          PreToolUse hook for Read (JSON on stdin). settings.hooks.json starts it only for
+                   Read(*.pdf) calls (hook `if` field), so other Reads cost no Python start.
   info <pdf>       print the routing decision for a PDF
   text <pdf>       extract the text layer into the cache, print the .txt path
   convert <pdf>    convert a PDF with Marker into the cache, print the .md path
@@ -21,7 +21,6 @@ Subcommands:
 import hashlib
 import json
 import os
-import re
 import subprocess
 import sys
 from pathlib import Path
@@ -135,33 +134,6 @@ def hook_pretool():
     emit({"hookSpecificOutput": out})
 
 
-PDF_PATH_RE = re.compile(r'"([^"]+?\.pdf)"|\'([^\']+?\.pdf)\'|([A-Za-z]:[\\/][^\r\n"<>|]*?\.pdf)|(\S+?\.pdf)\b',
-                         re.IGNORECASE)
-
-
-def hook_prompt():
-    data = json.load(sys.stdin)
-    prompt = data.get("prompt") or ""
-    if ".pdf" not in prompt.lower():
-        return
-    cwd = data.get("cwd") or os.getcwd()
-    notes, seen = [], set()
-    for m in PDF_PATH_RE.finditer(prompt):
-        # @"C:\...pdf" matches the last pattern from the @, so strip quotes as well as @.
-        raw = next(g for g in m.groups() if g).lstrip("@").strip("\"'")
-        p = Path(raw) if os.path.isabs(raw) else Path(cwd) / raw
-        if not p.is_file():
-            continue
-        p = p.resolve()
-        if p in seen:
-            continue
-        seen.add(p)
-        notes.append(decide(p)[1])
-    if notes:
-        emit({"hookSpecificOutput": {"hookEventName": "UserPromptSubmit",
-                                     "additionalContext": "\n".join(notes)}})
-
-
 def cmd_convert(pdf):
     out = cache_dir(pdf)
     md = cached_md(pdf)
@@ -263,8 +235,6 @@ def main():
     try:
         if cmd == "pretool":
             hook_pretool()
-        elif cmd == "prompt":
-            hook_prompt()
         elif cmd == "info":
             print(decide(Path(sys.argv[2]).resolve())[1])
         elif cmd == "convert":
@@ -282,8 +252,8 @@ def main():
             print(__doc__)
             return 2
     except Exception as e:
-        # Never break Claude's Read or prompt because of the router.
-        if cmd in ("pretool", "prompt"):
+        # Never break Claude's Read because of the router.
+        if cmd == "pretool":
             print(f"pdf-router error: {e}", file=sys.stderr)
             return 0
         raise

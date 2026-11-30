@@ -9,6 +9,14 @@ Paid tokens are limited. The bill is roughly **context size × number of turns �
 
 Model scores and prices: `references/models.md`. Read it each time you write a card.
 
+## The plan the card goes into
+For a medium or large task, plan before editing, scaled to the task:
+- **Goal** (1–3 sentences, with the spec reference if any) and **Files** that change or get created, and why.
+- **Changes:** the order of steps (typically data/models → backend → frontend → integration). **Reuse:** existing code to build on.
+- **Risks:** breaking changes, migrations, security, edge cases. **Verification:** tests, commands and manual checks, mapped to the acceptance criteria.
+- **Assumptions and open questions.**
+- **Routing card** (Steps 1–4 below). The user approves the plan and the card together, once.
+
 ## Step 1: Split the task into phases
 
 Typical phases: **explore** (find files, read docs), **plan / design**, **build** (implement an approved plan), **mechanical** (renames, formatting, boilerplate), **review**, **research** (web or long documents). Skip the phases the task does not have.
@@ -82,7 +90,7 @@ The approval of the card is the user's instruction to act on it. Do not ask agai
 - **This session's own model:** the session tools refuse to change it (a session must not re-price its own turns). If a phase needs a **stronger** model than the current one, tell the user in one line to pick it in the model menu (CLI: `/model`, `/effort`) before that phase.
 - **Codex:** after the user approves the handoff in the card, run `codex exec`.
 - **Antigravity:** after the user approves the handoff in the card, run `agent-handoff` in mode `out` (watcher or paste line, then a background wait for the return). Do not run `agy`.
-- **Every brief** (session, subagent, Codex or Antigravity) says how the worker checks its own work before it reports done, and contains: "If something you need is missing (a file, a secret, access, a tool), say exactly what and stop. Never mock, substitute or guess." A wrong brief otherwise fails quietly. A brief for a session also contains the line "Routing: this phase follows the approved routing card in `<plan file>`", so the worker does not write a second card, and a routing-check hook (if one is installed) sees that the work is routed.
+- **Every brief** (session, subagent, Codex or Antigravity) says how the worker checks its own work before it reports done, and contains: "If something you need is missing (a file, a secret, access, a tool), say exactly what and stop. Never mock, substitute or guess." A wrong brief otherwise fails quietly. A brief for a session also contains the line "Routing: this phase follows the approved routing card in `<plan file>`", so the worker does not write a second card.
 - **Canary first:** when one brief feeds several sessions, subagents or Codex jobs, start one, check its result, fix the brief if needed, then start the rest.
 - **Verify after start:** after `start_session`, check the session's model and effort (`get_session`). If they differ from the card, fix it or tell the user before the work goes on.
 

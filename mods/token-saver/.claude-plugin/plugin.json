@@ -1,7 +1,7 @@
 {
   "name": "token-saver",
-  "version": "0.1.6",
-  "description": "Saves tokens: 200k handoff warning, /warm pane of warm-cache sessions, smaller Browser screenshots, Explore nudge, deferred Browser tools",
+  "version": "0.1.7",
+  "description": "Saves tokens: 200k handoff warning, /warm pane of warm-cache sessions, smaller Browser screenshots, deferred Browser tools",
   "types": "./types/index.d.ts",
   "userConfig": {
     "warnTokens": {
@@ -9,12 +9,6 @@
       "title": "Handoff warning (tokens)",
       "description": "Warn when the context reaches this many tokens, then again every 100k.",
       "default": 200000
-    },
-    "exploreAfter": {
-      "type": "number",
-      "title": "Explore nudge (calls per turn)",
-      "description": "After this many Read, Grep, Glob and Bash file-read calls (cat, sed -n, head, tail, grep, rg, ls, find) in one turn, suggest an Explore subagent.",
-      "default": 8
     },
     "shrinkScreenshots": {
       "type": "boolean",

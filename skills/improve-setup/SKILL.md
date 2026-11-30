@@ -36,7 +36,7 @@ You turn real friction into lasting fixes. You **propose first** and build only 
 
    AFTER starts the day after `D`. If it holds no turns yet (the previous retro was today), say so. Read the numbers as warning signs: the project and model mix change between periods, so check them before you blame the setup.
 5. **Current setup:**
-   - `~/.claude/CLAUDE.md` (line count; it must stay ≤ ~200);
+   - the global rulebook: the files `~/.claude/CLAUDE.md` imports with `@` lines (line count of their sum; it must stay ≤ ~200);
    - project `CLAUDE.md` files;
    - `~/.claude/skills/*/SKILL.md`;
    - `~/.claude/hooks/*`;
@@ -75,7 +75,7 @@ For each item:
 3. **Test, based on the requirement and not the code:**
    - **Hooks:** scenario tests with fake inputs that cover allow, block or nudge, repeat and broken-input cases, plus one run on a real transcript or file. A hook must never break the tool it wraps: on any error it exits 0.
    - **Scripts and skills:** run them on real inputs, and compare the output with known facts.
-   - **CLAUDE.md:** check it is valid UTF-8 with no mojibake (no `â€`, `â†`), and check the line count.
+   - **CLAUDE.md:** check the edited rule file is valid UTF-8 with no mojibake (no `â€`, `â†`), and check the line count.
    - **Settings:** they must parse as JSON, and every hook they list must exist. Back them up first.
 
    **Before keeping a new skill or rule** (do this before step 4): it can lower results and raise cost, so replay real work with and without it.
