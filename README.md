@@ -13,7 +13,7 @@ This is my setup for **Claude Code** (the version of Claude that can work with f
 | **explain** | Explains a topic, file or error in the clearest form: short plain prose, a diagram, or an interactive page | type `/explain <thing>` |
 | **report-publisher** | Turns a write-up into a professional web page and an A4 PDF, with diagrams and automatic layout checks | say "make a report/PDF of this" |
 | **vendor-requirements-spec** | Writes a requirement spec for a purchase (numbered MUST/SHOULD items, tests, questions) plus an Excel sheet vendors fill in | say "write the requirements for the vendor" |
-| **improve-setup** | Looks back at your recent Claude sessions, finds what went wrong or slowly, and proposes fixes to your rulebook and skills; builds only what you approve | type `/improve-setup` |
+| **improve-setup** | Looks back at your recent Claude sessions, finds what went wrong or slowly, and proposes fixes to your rulebook and skills; builds only what you approve. Each time it also counts your tokens and signs of rework before and after the last review, and it can replay a few old requests with and without a new skill or rule to see if that really helps (this costs tokens, so it asks first) | type `/improve-setup` |
 | **youtube-transcript** | Gets the text of a YouTube video from its link (clean paragraphs with time marks), so Claude can summarise it or answer questions about it | paste a YouTube link and ask |
 | **intuition** | Teaches a topic or works through a problem the way physics teacher Mahesh Shenoy does: start from what is confusing, show why the obvious answer fails, find the real cause, and only then the formula. It can quiz you, explain, solve, or check your own explanation | type `/intuition <topic>` or say "build my intuition for X" |
 | **agent-handoff** | Passes work between Claude Code, Antigravity and Codex through a short brief file in the project (`.handoff/`). You switch apps by hand and paste one line; the skill writes the brief, checks it against git, locks the files so only one agent writes at a time, and writes the result back | say "hand this to Antigravity" or paste the line it gives you |
@@ -109,6 +109,7 @@ This repo is the **source of truth** for my Claude setup. I never edit `~/.claud
 | `personal/setup.json` | Per-machine paths read by the portable skills (Python, retro notes, notes repo, this repo) | Windows only |
 | `shared/agent-bridge-rules.md` | The short rules block (handoff protocol, one writer per file set, never wrap another vendor's agent) that the Windows installer merges into `~/.codex/AGENTS.md` | Windows only (for now) |
 | `scripts/` | Windows installer logic and the drift check | — |
+| `skills/improve-setup/scripts/` | Measurement scripts. Read-only on `~/.claude/projects` logs, before and after a date: `quality_proxies.py` (rework signals) and `tokens_by_period.py` (tokens and weighted cost), e.g. `py -3 skills/improve-setup/scripts/tokens_by_period.py --before-end 2026-10-23`. `ab_replay.py` replays past prompts under two config folders (spends tokens; `--dry-run` first; needs a signed-in `claude` CLI) | Mac and Windows |
 
 Skills that are links in `~/.claude/skills` (for example `brain-review`, which lives in my Brain vault's git) are managed there; the installer never overwrites a link.
 
