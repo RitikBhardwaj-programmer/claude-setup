@@ -5,7 +5,9 @@ set -euo pipefail
 
 SRC="$(cd "$(dirname "$0")" && pwd)"
 DEST="$HOME/.claude"
-SKILLS="context-handoff context-handoff-deep graphify llm-council explain report-publisher vendor-requirements-spec improve-setup intuition youtube-transcript route ui-design dimensional-drawing dimensional-drawing-motion"
+SKILLS="context-handoff graphify llm-council explain report-publisher vendor-requirements-spec improve-setup intuition youtube-transcript route ui-design dimensional-drawing dimensional-drawing-motion"
+# Skills the repo once installed and has removed: backed up, then deleted (keep in sync with RETIRED_PATHS in scripts/setup_lib.py)
+RETIRED_SKILLS="context-handoff-deep"
 PLUGINS="frontend-design@claude-plugins-official claude-security@claude-plugins-official token-saver@claude-setup"  # keep in sync with PLUGINS in scripts/setup_lib.py
 BACKUP="$DEST/backups/pre-shared-setup-$(date +%Y%m%d-%H%M%S)"
 
@@ -27,6 +29,11 @@ for s in $SKILLS; do
     backup "$DEST/skills/$s" "$BACKUP/skills/$s"
   fi
 done
+for s in $RETIRED_SKILLS; do
+  if [ -d "$DEST/skills/$s" ] && [ ! -L "$DEST/skills/$s" ]; then
+    backup "$DEST/skills/$s" "$BACKUP/skills/$s"
+  fi
+done
 for f in "$SRC"/agents/*.md; do
   a="$(basename "$f")"
   if [ -f "$DEST/agents/$a" ]; then
@@ -45,6 +52,11 @@ done
 
 # 2. Install
 cp "$SRC/CLAUDE.md" "$DEST/CLAUDE.md"
+for s in $RETIRED_SKILLS; do
+  if [ -d "$DEST/skills/$s" ] && [ ! -L "$DEST/skills/$s" ]; then
+    rm -rf "$DEST/skills/$s"
+  fi
+done
 for s in $SKILLS; do
   rm -rf "$DEST/skills/$s"
   cp -R "$SRC/skills/$s" "$DEST/skills/$s"

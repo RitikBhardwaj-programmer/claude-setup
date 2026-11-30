@@ -5,7 +5,7 @@
     {
       "name": "token-saver",
       "source": "./mods/token-saver",
-      "description": "Warns at 200k context, shows warm-cache sessions, shrinks screenshots, nudges Explore, defers Browser tools"
+      "description": "Warns at 200k context, shows warm-cache sessions, shrinks screenshots, defers Browser tools"
     }
   ]
 }

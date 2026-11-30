@@ -1,6 +1,6 @@
 ---
 name: context-handoff
-description: Generate a compact, high-value context handoff so a new Claude conversation or context window can continue the current work with minimal loss of context. It is a compressed snapshot of working state — objective, what's done/in-progress/blocked, decisions made and why, rejected approaches, open problems, and concrete next steps — never a chronological summary or transcript. Use this whenever the user wants to hand off, continue elsewhere, wrap up before a break, prepare for a new session, or mentions running low on context, compacting, starting fresh, or picking this up later — even if they don't say "context handoff" or "handoff" explicitly. Also trigger on requests like "summarize this so I can continue in a new chat," "write up where we are," or "get this ready to hand to another Claude." This is the default, lightweight handoff — for an explicit request for a "deep," "thorough," or graph-verified handoff, or one that should use the project's Graphify graph, use context-handoff-deep instead.
+description: Write a compact context handoff (objective, done / in progress / blocked, decisions and rejected approaches, open problems, next steps) so a new conversation or context window can continue the work. Never a chronological summary. Use when the user wants to hand off, continue in a new chat, wrap up before a break, start fresh, or mentions low context or compacting. Add --deep (or "deep", "thorough", "graph-verified" handoff) for the deep mode, which also checks Graphify, code and git before writing.
 ---
 
 # Context Handoff
@@ -207,3 +207,23 @@ A short, concrete instruction for how the next Claude should begin — e.g. "Con
 - Does it help the next Claude *continue*, not just *understand the past*?
 
 If any answer is no, revise before returning it.
+
+
+---
+
+## Deep mode (`--deep`)
+
+Use it only when the user asks for a deep, thorough or graph-verified handoff, or names Graphify. Deep means **more verification before writing, not more words**: use the same length guide as Step 11. A small task still gets a small handoff.
+
+Extra steps, after Step 1:
+1. **Graphify first, if `graphify-out/graph.json` exists.** Use `graphify query` / `path` / `explain` for structure and relationships instead of re-reading the repo. Scope to what the task touches: the components involved, then their dependencies, callers, entities, docs, config, tests. A relationship worth knowing while you investigate is not automatically worth writing down. Raw graph output never appears in the handoff. No graph: skip this and go to targeted checks.
+2. **Targeted verification.** Check a file, doc or git state when a claim matters, the graph may be stale, or two sources disagree. Do not re-read the whole repo.
+3. **Pick the source by the question**, not by one global ranking: what is implemented → code; what the user asked or decided → conversation; what should be implemented → approved plan/docs plus user decisions; how parts relate → Graphify; what changed or is uncommitted → git.
+4. **Extra labels** where the source is not obvious: `DOCUMENTED`, `GRAPH-DERIVED`, `CONVERSATION-DERIVED`, `CONFLICT`. For a conflict, write each source's claim and the conclusion.
+5. **A fifth state bucket: Broken** (was working, now failing). Do not fold a regression into In Progress.
+6. **Conditional sections**, only when they carry continuation value: architecture or data/event flow (a compact arrow block), a tiered file map (Critical / Important / Reference), relevant `CLAUDE.md`/`AGENTS.md` rules as pointers, git/working-tree state (never suggest discarding uncommitted work), and build/test state (only what was actually run).
+7. **If it must shrink**, cut from the bottom of this order: objective, implementation state, user decisions, open problems, critical files, next steps, architecture, debugging history, history, the rest.
+
+Deep output: the format above with the title `DEEP CONTEXT HANDOFF`, plus a `HANDOFF METADATA` block at the top (date if known, scope, "supersedes earlier handoffs; re-verify against the live repo"), and, only when used, `SOURCE RECONCILIATION`, `GRAPHIFY STATE` (graph path, what it informed, what was freshly checked), `RELEVANT FILE MAP`, `GIT / WORKING TREE STATE` and `BUILD / TEST / VALIDATION STATE`. Split NEXT STEPS into Immediate / After that / Later.
+
+Extra check before returning a deep handoff: would the plain mode have produced a noticeably shorter document for this task? If yes, cut back to that size.

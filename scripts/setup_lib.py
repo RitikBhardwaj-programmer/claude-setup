@@ -30,6 +30,9 @@ GEMINI_SIDECAR_JSON = GEMINI_CONFIG / "sidecars" / "handoff-watcher" / "sidecar.
 # Skills with no Claude-only tool calls (checked by grep), so Antigravity can load them from ~/.claude/skills.
 PORTABLE_SKILLS = ["agent-handoff", "context-handoff", "explain", "intuition", "youtube-transcript"]
 RULES_BLOCK_FILE = REPO / "shared" / "agent-bridge-rules.md"
+# Paths (relative to ~/.claude) that the repo once installed and has since removed. The installer backs each one up
+# and deletes it; check_drift.py reports any that is still there. Links/junctions are never touched.
+RETIRED_PATHS = ["skills/context-handoff-deep", "hooks/route_check.py"]
 BLOCK_START, BLOCK_END = "<!-- agent-bridge:start -->", "<!-- agent-bridge:end -->"
 
 
@@ -41,6 +44,11 @@ def compose_claude_md(with_personal: bool) -> str:
     personal = (PERSONAL / "CLAUDE.personal.md").read_text(encoding="utf-8").replace("\r\n", "\n")
     personal = re.sub(r"\A\s*<!--.*?-->\s*", "", personal, flags=re.S)  # repo-only note, not for Claude
     return shared + "\n" + personal.rstrip("\n") + "\n"
+
+
+def retired_present() -> list:
+    """RETIRED_PATHS entries that still exist in ~/.claude (not links)."""
+    return [r for r in RETIRED_PATHS if (DEST / r).exists() and not is_link(DEST / r)]
 
 
 def skill_sources(with_personal: bool):
@@ -269,8 +277,12 @@ def drift(with_personal: bool):
             found.append(f"skills/{name}: {d}")
     live_skills = ({p.name for p in (DEST / "skills").iterdir() if p.is_dir() and not is_link(p)}
                    if (DEST / "skills").is_dir() else set())
+    retired = set(retired_present())
+    for r in sorted(retired):
+        found.append(f"{r}: retired by the repo but still in ~/.claude (run the installer)")
     for extra in sorted(live_skills - set(srcs) - {"synced"}):
-        found.append(f"skills/{extra}: exists in ~/.claude but not in the repo")
+        if f"skills/{extra}" not in retired:
+            found.append(f"skills/{extra}: exists in ~/.claude but not in the repo")
     for a in agent_sources():
         live = DEST / "agents" / a.name
         if not live.is_file() or live.read_bytes().replace(b"\r\n", b"\n") != a.read_bytes().replace(b"\r\n", b"\n"):
@@ -282,7 +294,8 @@ def drift(with_personal: bool):
             found.append(f"rules/{name}: missing or changed in ~/.claude")
     live_rules = {p.name for p in (DEST / "rules").glob("*.md")} if (DEST / "rules").is_dir() else set()
     for extra in sorted(live_rules - set(rules)):
-        found.append(f"rules/{extra}: exists in ~/.claude but not in the repo")
+        if f"rules/{extra}" not in retired:
+            found.append(f"rules/{extra}: exists in ~/.claude but not in the repo")
     have = installed_plugins()
     if have is None:
         found.append("plugins: cannot check (the `claude` CLI is not on PATH)")

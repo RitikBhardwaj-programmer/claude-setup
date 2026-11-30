@@ -6,6 +6,14 @@
         "hooks": [
           {
             "type": "command",
+            "if": "Read(*.pdf)",
+            "command": "\"C:/Users/DELL/.claude/tools/marker-venv/Scripts/python.exe\" \"C:/Users/DELL/.claude/hooks/pdf_router.py\" pretool",
+            "timeout": 30,
+            "statusMessage": "Choosing PDF reading method..."
+          },
+          {
+            "type": "command",
+            "if": "Read(*.PDF)",
             "command": "\"C:/Users/DELL/.claude/tools/marker-venv/Scripts/python.exe\" \"C:/Users/DELL/.claude/hooks/pdf_router.py\" pretool",
             "timeout": 30,
             "statusMessage": "Choosing PDF reading method..."
@@ -30,27 +38,23 @@
             "type": "command",
             "command": "py -3 \"C:/Users/DELL/.claude/hooks/heredoc_guard.py\"",
             "timeout": 10
-          }
-        ]
-      },
-      {
-        "matcher": "Bash|PowerShell",
-        "hooks": [
+          },
           {
             "type": "command",
+            "if": "Bash(agent-desktop *)",
             "command": "py -3 \"C:/Users/DELL/.claude/hooks/agent_desktop_guard.py\"",
             "timeout": 20
           }
         ]
-      }
-    ],
-    "UserPromptSubmit": [
+      },
       {
+        "matcher": "PowerShell",
         "hooks": [
           {
             "type": "command",
-            "command": "\"C:/Users/DELL/.claude/tools/marker-venv/Scripts/python.exe\" \"C:/Users/DELL/.claude/hooks/pdf_router.py\" prompt",
-            "timeout": 30
+            "if": "PowerShell(agent-desktop *)",
+            "command": "py -3 \"C:/Users/DELL/.claude/hooks/agent_desktop_guard.py\"",
+            "timeout": 20
           }
         ]
       }
@@ -84,11 +88,6 @@
           {
             "type": "command",
             "command": "py -3 \"C:/Users/DELL/.claude/hooks/retro_nudge.py\"",
-            "timeout": 15
-          },
-          {
-            "type": "command",
-            "command": "py -3 \"C:/Users/DELL/.claude/hooks/route_check.py\"",
             "timeout": 15
           }
         ]

@@ -22,7 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from setup_lib import (BRIDGE_JSON, CLAUDE_DESKTOP_JSON, CLAUDE_JSON, CODEX_AGENTS, DEST, GEMINI_CONFIG,  # noqa: E402
                        HOME, IGNORE, LOCAL_MARKETPLACES, LOCAL_PLUGIN_DIRS, PERSONAL, local_plugin_drift, PLUGINS, agent_sources, basic_memory_server, claude_mcp_drift,
                        compose_claude_md, drift, env_block, hook_sources, hooks_block, installed_plugins, is_link, merge_block,
-                       missing_allow_rules, read_json_file, retired_allow_rules, skill_overrides_block, skill_sources, stale_checkout_warning, want_mcp_json, writer_task_action,
+                       missing_allow_rules, read_json_file, retired_allow_rules, retired_present, skill_overrides_block, skill_sources, stale_checkout_warning, want_mcp_json, writer_task_action,
                        writer_task_drift, dirty_tree_note, rule_sources)
 
 
@@ -68,6 +68,14 @@ def main():
             if dst.exists():
                 shutil.rmtree(dst)
             shutil.copytree(src, dst, ignore=shutil.ignore_patterns(*IGNORE))
+
+    # 2a. Retired paths: things the repo installed once and has removed (backed up first, then deleted)
+    for rel in retired_present():
+        path = DEST / rel
+        save(path)
+        actions.append(f"removed {rel}")
+        if not a.dry_run:
+            (shutil.rmtree if path.is_dir() else os.remove)(path)
 
     # 2b. Subagents
     for ag in agent_sources():

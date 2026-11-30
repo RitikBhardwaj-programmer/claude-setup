@@ -7,8 +7,7 @@ This is my setup for **Claude Code** (the version of Claude that can work with f
 
 | Skill | What it does | How to use it |
 |---|---|---|
-| **context-handoff** | When a chat gets too long, writes a short "where we are" note so a new chat can carry on without losing anything | say "hand this off" |
-| **context-handoff-deep** | A more thorough version that also double-checks the code and its history | say "deep handoff" |
+| **context-handoff** | When a chat gets too long, writes a short "where we are" note so a new chat can carry on without losing anything (add "deep" for a version that also double-checks the code, the project map and git) | say "hand this off" or "deep handoff" |
 | **graphify** | Draws a mind-map of a project showing how all the files connect, so Claude can understand it quickly | type `/graphify` |
 | **llm-council** | Five helper Claudes look at a decision from different angles, judge each other's answers, and a "chairman" gives one final answer | say "council this" or ask "should I X or Y?" |
 | **explain** | Explains a topic, file or error in the clearest form: short plain prose, a diagram, or an interactive page | type `/explain <thing>` |
@@ -30,7 +29,7 @@ This is my setup for **Claude Code** (the version of Claude that can work with f
 - **3 plugins** (a ready-made add-on; two from Anthropic's official plugin store, one from this repo):
   - **frontend-design**: Anthropic's own design skill that pushes Claude towards bold, distinctive designs instead of the average look. The installer adds it for you with `claude plugin install`.
   - **claude-security**: Anthropic's multi-agent vulnerability scanner. Run `/claude-security` in a repo to scan it and get a report (and optional patch files you apply yourself).
-  - **token-saver** (a mod in `mods/token-saver/`): saves tokens by itself. It warns at 200k context, shows sessions with a still-warm prompt cache (`/warm`), shrinks Browser-pane screenshots (a batch of Browser steps is refused once with a "resend it at half size" hint instead of being changed, so auto mode still checks it; not during visual design; `/token-saver visual on|off`), nudges toward an Explore subagent, and lists the Browser tools behind ToolSearch. Installed from this repo as the local marketplace `claude-setup`. Takes effect in new sessions.
+  - **token-saver** (a mod in `mods/token-saver/`): saves tokens by itself. It warns at 200k context, shows sessions with a still-warm prompt cache (`/warm`), shrinks Browser-pane screenshots (a batch of Browser steps is refused once with a "resend it at half size" hint instead of being changed, so auto mode still checks it; not during visual design; `/token-saver visual on|off`), and lists the Browser tools behind ToolSearch. Installed from this repo as the local marketplace `claude-setup`. Takes effect in new sessions.
 
 Nothing private is in the parts the Mac installer uses: no passwords, no login keys, no project notes. The `personal/` folder is my own Windows PC's configuration; the Mac installer never touches it.
 
