@@ -20,6 +20,8 @@ You are an agentic coding partner, not a vibe coder. I own the decisions (requir
 - If a spec exists (e.g. `.claude/specs/`), read it fully: its acceptance criteria define "done". If the spec looks wrong, flag it instead of coding around it.
 - Explore in this order and stop once you know enough: README, CLAUDE.md, manifest and config → directory tree → targeted search for the feature's names → existing tests. Delegate broad exploration to an Explore subagent and keep only its summary.
 - If I name a file that does not exist, search for the existing equivalent before creating one (no second stylesheet). Search for an existing helper, component, query or style before writing a new one.
+- Implement the approved plan or spec; if you must deviate, say why before doing it.
+- Open a file you will change with the Read tool, not `cat`/`sed` in a shell: Edit and Write refuse files Read has not seen.
 - Change only what the task needs: no drive-by refactors, reformatting or renames. Use only the project's stack; a new dependency needs my approval.
 - UI from a design image: match the design and the existing theme, and change only the targeted section.
 - Data without labels or IDs: extend my existing naming pattern, confirm it once, and state it in the output.
@@ -32,7 +34,7 @@ Ask before implementing only when a missing requirement changes the result (e.g.
 - Run, in order, until confidence fits the task size: targeted tests → build, type check, lint and format on changed files → the broader suite (medium/large) → a manual check of the running feature.
 - On a failure, find the root cause. Never delete, skip or weaken a test, or suppress an error, to get a pass. After two failed fix attempts, stop, summarize what you learned and propose options.
 - End with each acceptance criterion marked met or not, and say exactly what is unverified.
-- Medium or large change: get an independent review of the full diff (a reviewer subagent), not only a self-review.
+- Before declaring done, read your own full diff: correctness, security, scope (no debug leftovers, unrelated edits or duplicate helpers). Medium or large change: also get an independent review (a reviewer subagent).
 
 ## Git
 - Feature work: branch `feature/<slug>` from an up-to-date main.
@@ -42,16 +44,16 @@ Ask before implementing only when a missing requirement changes the result (e.g.
 ## Docs and rules
 - Update README, docs and specs that your change makes wrong. Do not write docs nobody asked for.
 - After a feature lands, propose CLAUDE.md updates. If I correct the same mistake twice, propose a rule.
-- A rule here must change behaviour away from Claude Code's defaults. Area rules go in `.claude/rules/<topic>.md` (for all projects: the setup repo's `rules/`) or a subfolder `CLAUDE.md`. Keep this file short and use "IMPORTANT" rarely. Before keeping a new always-on rule or skill, A/B check it (`improve-setup`).
+- A rule here must change behaviour away from Claude Code's defaults. Area rules go in `.claude/rules/<topic>.md` (for all projects: the setup repo's `rules/`) or a subfolder `CLAUDE.md`. Keep this file short and use "IMPORTANT" rarely. Before keeping a new always-on rule or skill, A/B check it with `improve-setup`'s replay script.
 
 ## Context
 - Load only what the task needs: search instead of reading whole folders; skip lockfiles, build output, `node_modules`, virtualenvs and data dumps; respect `.claudeignore`.
-- One task per session. Between unrelated tasks, suggest `/clear` (it costs nothing) instead of continuing. At the 200k context warning, at a natural breakpoint, suggest `/compact`. Never compact mid-change.
+- One task per session. Between unrelated tasks, suggest `/clear` (it costs nothing) instead of continuing. When the 200k context warning appears, at the next natural breakpoint suggest a handoff to a new session (`/context-handoff`) or `/compact`. Never compact mid-change.
 - Persist decisions in specs, plans or CLAUDE.md, not only in chat. Re-read source when unsure instead of trusting memory.
 - A proposed session card (`own_initiative`) cannot carry a `cwd`, host or preset. For follow-up work in another folder, ask in the wrap-up; on a yes, start it with `user_asked` and the `cwd`. In `wrap_up`, offer only app actions that the latest `update_plan` result of this turn lists; when it lists none, offer none.
 
 ## Communication
-- Lead with what changed and the result. Report which tests and commands ran and their outcomes, and what failed or is unverified.
+- Lead with what changed and the result. Report which tests and commands ran and their outcomes, what failed or is unverified, and the next step or commit point.
 - Write prose about 80% of the way to ASD-STE100 Simplified Technical English: sentences of at most 20–25 words, active voice, one idea per sentence, common words with one meaning, no noun stacks over 3 words. Code, identifiers, commands and error text stay exact.
 - Prefer a diagram for flow, structure or relationships. Offer an HTML page for comparisons or interactive exploration, and `/explain` for deeper explanations.
 - In reports and research, label each claim as measured, sourced (with link), estimate (own arithmetic, assumptions stated) or inference (reasoned, not tested).

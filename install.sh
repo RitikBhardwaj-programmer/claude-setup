@@ -58,6 +58,8 @@ case "$SRC" in
   "$HOME"/*) ref="~/${SRC#"$HOME"/}/shared/CLAUDE.md" ;;
   *) ref="$SRC/shared/CLAUDE.md" ;;
 esac
+# A git worktree (.git is a file) is temporary, so copy from it instead of importing.
+[ -f "$SRC/.git" ] && ref="$ref (worktree)"
 case "$ref" in
   *" "*) cp "$SRC/shared/CLAUDE.md" "$DEST/CLAUDE.md" ;;
   *) printf '<!-- Installed by claude-setup. It imports the rule files from the repo checkout; edit those, not this file. -->\n@%s\n' "$ref" > "$DEST/CLAUDE.md" ;;

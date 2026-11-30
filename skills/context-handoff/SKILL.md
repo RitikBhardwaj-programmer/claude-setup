@@ -1,6 +1,6 @@
 ---
 name: context-handoff
-description: Write a compact context handoff (objective, done / in progress / blocked, decisions and rejected approaches, open problems, next steps) so a new conversation or context window can continue the work. Never a chronological summary. Use when the user wants to hand off, continue in a new chat, wrap up before a break, start fresh, or mentions low context or compacting. Add --deep (or "deep", "thorough", "graph-verified" handoff) for the deep mode, which also checks Graphify, code and git before writing.
+description: Write a compact context handoff (objective, done / in progress / blocked, decisions and rejected approaches, open problems, next steps) so a new conversation or context window can continue the work. Never a chronological summary. Use when the user wants to hand off, continue in a new chat, wrap up before a break, start fresh, or mentions low context or compacting; also "write up where we are" or "summarize this so I can continue in a new chat". Add --deep (or "deep", "thorough", "graph-verified" handoff) for the deep mode, which also checks Graphify, code and git before writing.
 ---
 
 # Context Handoff

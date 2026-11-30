@@ -38,21 +38,14 @@
             "type": "command",
             "command": "py -3 \"C:/Users/DELL/.claude/hooks/heredoc_guard.py\"",
             "timeout": 10
-          },
-          {
-            "type": "command",
-            "if": "Bash(agent-desktop *)",
-            "command": "py -3 \"C:/Users/DELL/.claude/hooks/agent_desktop_guard.py\"",
-            "timeout": 20
           }
         ]
       },
       {
-        "matcher": "PowerShell",
+        "matcher": "Bash|PowerShell",
         "hooks": [
           {
             "type": "command",
-            "if": "PowerShell(agent-desktop *)",
             "command": "py -3 \"C:/Users/DELL/.claude/hooks/agent_desktop_guard.py\"",
             "timeout": 20
           }

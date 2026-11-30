@@ -31,7 +31,7 @@ You turn real friction into lasting fixes. You **propose first** and build only 
    It reports tool calls, error signatures (with "repeated in 2+ sessions" flags), rejections with the user's words, failed background tasks, retry loops, quiet stretches, skills used and most edited files. Snippets are redacted. Read the sessions further only when a signal is unclear.
 3. **Notes:** earlier retro notes (open, deferred and rejected items) and, if a notes repo exists, its gotcha, decision and log files and project memory.
 4. **Current setup:**
-   - `~/.claude/CLAUDE.md` (line count; it must stay ≤ ~200);
+   - the global rulebook: the files `~/.claude/CLAUDE.md` imports with `@` lines (line count of their sum; it must stay ≤ ~200);
    - project `CLAUDE.md` files;
    - `~/.claude/skills/*/SKILL.md`;
    - `~/.claude/hooks/*`;
@@ -70,7 +70,7 @@ For each item:
 3. **Test, based on the requirement and not the code:**
    - **Hooks:** scenario tests with fake inputs that cover allow, block or nudge, repeat and broken-input cases, plus one run on a real transcript or file. A hook must never break the tool it wraps: on any error it exits 0.
    - **Scripts and skills:** run them on real inputs, and compare the output with known facts.
-   - **CLAUDE.md:** check it is valid UTF-8 with no mojibake (no `â€`, `â†`), and check the line count.
+   - **CLAUDE.md:** check the edited rule file is valid UTF-8 with no mojibake (no `â€`, `â†`), and check the line count.
    - **Settings:** they must parse as JSON, and every hook they list must exist. Back them up first.
 4. **Install:** with a setup repo, run `setup_install`, then `setup_check`; it must report "in sync".
 5. **Secrets check:** no passwords, tokens or personal data in any new file or snippet, and nothing personal in the setup repo's shared part.

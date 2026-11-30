@@ -56,7 +56,8 @@ def compose_claude_md(with_personal: bool) -> str:
     """
     files = CLAUDE_MD_SOURCES + ([PERSONAL_CLAUDE_MD] if with_personal else [])
     refs = [_import_ref(p) for p in files]
-    if any(" " in r for r in refs):
+    # A git worktree (.git is a file) is temporary: importing from it would lose every rule when it is removed.
+    if any(" " in r for r in refs) or (REPO / ".git").is_file():
         return "\n".join(p.read_text(encoding="utf-8").replace("\r\n", "\n").rstrip("\n") + "\n" for p in files)
     return STUB_HEADER + "".join(f"@{r}\n" for r in refs)
 
@@ -283,6 +284,11 @@ def drift(with_personal: bool):
     have = live_md.read_text(encoding="utf-8").replace("\r\n", "\n") if live_md.is_file() else ""
     if want != have:
         found.append("CLAUDE.md differs from the composed repo version")
+    for line in have.splitlines():
+        if line.startswith("@"):
+            target = Path(line[1:].strip().replace("~/", str(HOME).replace("\\", "/") + "/", 1))
+            if not target.is_file():
+                found.append(f"CLAUDE.md imports {line[1:].strip()}, which does not exist (rules not loaded)")
     srcs = skill_sources(with_personal)
     for name, src in srcs.items():
         if is_link(DEST / "skills" / name):
