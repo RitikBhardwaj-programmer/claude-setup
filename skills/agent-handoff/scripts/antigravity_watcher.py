@@ -8,11 +8,16 @@ every `.handoff/*.md` with `to: antigravity` and `status: open`:
   - skips it if git tracks it (a cloned repo must not be able to start an agent),
   - skips it while `.handoff/LOCK` names another agent,
   - sets `status: claimed` first (so a restart cannot start it twice), then runs
-    `agentapi new-conversation -- <prompt>`. On failure it sets the status back to open and retries after RETRY_AFTER.
+    `agentapi new-conversation --model=<model> -- <prompt>`. On failure it sets the status back to open and retries
+    after RETRY_AFTER.
+
+The model comes from the brief's optional `model:` field (a tier: flash_lite | flash | pro, or a model id), else
+DEFAULT_MODEL. Without --model, agentapi uses "flash". agentapi runs an unavailable model id on the flash tier.
 
   python antigravity_watcher.py [--once]
 """
 import argparse
+import re
 import shutil
 import subprocess
 import sys
@@ -28,6 +33,8 @@ RETRY_AFTER = 300   # seconds before retrying a brief whose launch failed
 LOG = STATE_DIR / "watcher.log"
 ME = "antigravity"
 SKILL = Path.home() / ".claude" / "skills" / "agent-handoff" / "SKILL.md"
+DEFAULT_MODEL = "gemini-4-hydrogen-xhigh"  # Gemini 4 Hydrogen (XHigh); used when a brief names no model
+MODEL_ID = re.compile(r"^[a-z0-9][a-z0-9._-]{0,63}$")
 
 
 def log(msg: str):
@@ -62,6 +69,16 @@ def prompt_for(project: Path, brief: Path) -> str:
             f"including mode return at the end.")
 
 
+def model_for(fm: dict) -> str:
+    """The brief's `model:` value (frontmatter() lower-cases it), or DEFAULT_MODEL if it is missing or malformed."""
+    raw = (fm.get("model") or "").strip().strip("\"'")
+    if raw and MODEL_ID.match(raw):
+        return raw
+    if raw:
+        log(f"WARN model {raw!r} is not a model id; using {DEFAULT_MODEL}")
+    return DEFAULT_MODEL
+
+
 def scan(failed: dict, warned: set):
     agentapi = shutil.which("agentapi")
     for d in watch_dirs():
@@ -93,10 +110,11 @@ def scan(failed: dict, warned: set):
                 log(f"SKIP no status line: {brief}")
                 failed[key] = time.time()
                 continue
-            r = subprocess.run([agentapi, "new-conversation", "--", prompt_for(project, brief)],
+            model = model_for(fm)
+            r = subprocess.run([agentapi, "new-conversation", f"--model={model}", "--", prompt_for(project, brief)],
                                capture_output=True, text=True, check=False, timeout=120)
             if r.returncode == 0:
-                log(f"STARTED {brief} :: {r.stdout.strip()[:200]}")
+                log(f"STARTED model={model} {brief} :: {r.stdout.strip()[:200]}")
             else:
                 set_status(brief, "open")
                 failed[key] = time.time()
