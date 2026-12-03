@@ -75,7 +75,7 @@ Body: use the `context-handoff` sections that matter (objective, done / in progr
 
 1. Create `.handoff/` if it is missing.
 2. Add `.handoff/` to the project's `.gitignore` (create the file if needed). Default is to keep briefs out of git. Ask the user once: "Commit the briefs instead?" If yes, do not ignore the folder, but still ignore `.handoff/LOCK`. (The watcher never starts committed briefs, so committed briefs always need the paste line.)
-3. Only before the first brief to Antigravity: ask the user once "Let Antigravity's watcher pick up briefs in this project automatically?" If yes, run `handoff.py watch-add <project dir>`.
+3. Only before the first brief to Antigravity: ask the user once "Let Antigravity's watcher pick up briefs in this project automatically?" If yes, run `handoff.py watch-add <project dir>`. That only puts it on the watch list: the watcher's conversation can open only the folders in `~/.gemini/config/sidecars/handoff-watcher/sidecar.json` → `agent_permissions.workspace_uris`. If the project's `file:///` URI is missing there, ask the user once and add it, or the run is denied reading the brief (2026-12-03).
 
 ## Mode `out` (write a brief for another agent)
 
@@ -84,6 +84,16 @@ Body: use the `context-handoff` sections that matter (objective, done / in progr
 3. Refuse if `.handoff/LOCK` exists and names another agent: someone is mid-write. Tell the user and stop.
 4. Write `.handoff/<YYYY-MM-DD>-<slug>.md` with the frontmatter and body above. Keep `may_write` as narrow as the task allows. Check it against the `context-handoff` checklist (state not history, certainty tags, no secrets, concrete next steps).
 5. Deliver it. Never start the other agent yourself (the one exception is the `route` skill's `codex exec` lane).
+   - **To Antigravity: pick the route by who is present.** The watcher runs unattended (nobody can approve a command or answer a question); a paste runs attended (the user sits in the Antigravity chat). The brief file is the same either way.
+
+     | The task needs | Route |
+     |---|---|
+     | Reading code and writing a report or `may_write` files; no commands beyond read-only git | Watcher |
+     | Commands whose results it needs to keep working (fix, test, fix again) | Paste, so the user can click Allow |
+     | A decision partway through | Paste, or split it into two briefs |
+     | The VM, SSH, timing runs, secrets, push or publish | Neither: the sender does it |
+
+     A command it only needs for `## Verify` is no reason to paste: it marks the command UNVERIFIED, and the sender runs it on `in`. Neither route lets the agents talk mid-task; in a paste the user is the go-between, so a task with much back-and-forth stays with the sender or is split into smaller briefs. Tell the user which route you chose and why, in one line.
    - **To Antigravity, watcher on** (`handoff.py watcher-status` prints `on` and the project is in the watch list): tell the user "Antigravity's watcher will pick this up; nothing to paste." It starts within a few seconds.
    - **Otherwise:** build the paste line below, run `handoff.py copy "<line>"`, and tell the user it is on the clipboard: open the project in the target app and press Ctrl+V (Cmd+V). If copying fails, use your app's own clipboard tool if it has one (Claude desktop: computer-use `write_clipboard`, after the user grants clipboard access); otherwise print the line. (Gotcha, 2026-10-15: shell commands started by Claude Code desktop on Windows get "Access is denied" from the clipboard, inside and outside the sandbox.)
 
@@ -92,6 +102,8 @@ Run the agent-handoff skill in mode in. Brief: .handoff/<file>.md
 ```
 
    If the target app cannot see this skill, add: "If you cannot see the skill, read ~/.claude/skills/agent-handoff/SKILL.md and follow it."
+
+   For a paste to Antigravity, tell the user two things: open the project folder itself as Antigravity's workspace (another workspace gets "user denied permission" on the brief), and check the model picker, because a paste runs on the model selected there, not on the brief's `model:`.
 6. **Wait for the return** if your app can run a command in the background and wake you when it ends (Claude Code: a background Bash task). Run `handoff.py wait .handoff/<file>-return.md --timeout 3600` in the background, end your turn, and when it finishes run mode `in` on the return. On timeout, tell the user and check the brief's status.
 
 ## Mode `in` (continue work handed to me)
