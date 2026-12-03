@@ -39,6 +39,7 @@ Brief frontmatter:
 from: claude            # claude | antigravity | codex
 to: antigravity
 status: open            # open -> claimed (by Antigravity's watcher) -> done | blocked
+model: gemini-4-hydrogen-xhigh  # optional, Antigravity only: flash_lite | flash | pro | a model id
 created: 2026-10-15T14:30:00+05:30
 may_write:              # globs the target may change; nothing outside them
   - src/login/**
@@ -64,6 +65,7 @@ Body: use the `context-handoff` sections that matter (objective, done / in progr
 
 **The watcher** (`scripts/antigravity_watcher.py`) is an Antigravity sidecar: Antigravity itself runs it and restarts it, after the user enables "Agent handoff watcher" in Antigravity's Automations dashboard.
 - When a watched project gets a brief with `to: antigravity` and `status: open`, the watcher sets `status: claimed` and starts an Antigravity conversation with Antigravity's own `agentapi`.
+- The conversation runs on the brief's `model:` value. With no `model:`, it runs on `gemini-4-hydrogen-xhigh` (Gemini 4 Hydrogen, XHigh); `agentapi`'s own default would be `flash`. An id that `agentapi` does not know runs on the flash tier with no error, so the watcher log line `STARTED model=...` shows only what was asked for.
 - No other agent starts Antigravity; they only write the file. This is why it stays inside Google's terms.
 - It ignores briefs that git tracks, so a cloned repo cannot start an agent.
 - It waits while another agent holds `LOCK`.
