@@ -55,16 +55,23 @@ The handoff command (non-interactive): `codex exec -s <read-only|workspace-write
 
 Windows: if every Codex shell call fails with `helper_unknown_error: setup refresh had errors`, the config has `[windows] sandbox = "elevated"` (set up by the Codex desktop app; the CLI cannot refresh it). Add `-c 'windows.sandbox="unelevated"'` to the command. Do not edit the user's `config.toml`. Expect ~15k ChatGPT-quota tokens of overhead per call, so one larger handoff beats many small ones.
 
-## Step 3b: Antigravity handoff (manual)
+## Step 3b: Antigravity handoff
 
-Antigravity (Google AI Pro quota) is a second lane next to Codex. Claude never starts it: Claude writes a brief, and Antigravity's own watcher sidecar starts the work (or the user pastes a line when the watcher is off). Offer a phase to Antigravity when it is one of these:
+Antigravity (Google AI Pro quota) is a second lane next to Codex. Claude writes a brief in `.handoff/`, and one of three routes delivers it: Antigravity's own watcher sidecar, a headless `agy -p` run from Claude Code, or a line the user pastes. Offer a phase to Antigravity when it is one of these:
 - UI or browser-agent testing (Antigravity's browser agent can click through the app and check it).
 - A large build phase that would burn Claude quota, with a brief that stands alone.
 - A second-opinion review on Gemini or Opus 5.5, inside the Google quota.
 
 The same four conditions as for Codex apply (self-contained, cheap to check, large compared with the brief, no other writer on those files).
 
-Carrying it out: run the `agent-handoff` skill in mode `out` with `to: antigravity`, and deliver and wait for the return as that skill says (watcher on: nothing to paste; a background `handoff.py wait` wakes Claude when the return arrives). **Never shell out to `agy`, and never start Antigravity from another agent.** Google's FAQ says wrapping `agy` inside third-party agents is not supported on consumer plans (https://antigravity.google/docs/faq), and accounts were suspended for it.
+Headless lane: only if the Antigravity CLI is installed (`Get-Command agy` in PowerShell, or `agy --version`, works). If it is missing, write "watcher or paste (agy CLI not installed)" in the card. Google allows running the official, unmodified harness from another harness through its supported interfaces, including headless `agy -p` (https://antigravity.google/docs/faq, https://antigravity.google/terms paragraph 6; checked 2026-12-05). Still forbidden: using Antigravity OAuth tokens or entitlements inside other software, using the harness as a raw model proxy for another agent's loop, and sharing or pooling one account (penalty: suspension of Antigravity access, with appeal).
+
+Carrying it out: run the `agent-handoff` skill in mode `out` with `to: antigravity`. The brief file carries the context; pick the route as that skill's step 5 says:
+- Watcher on: nothing to paste.
+- Watcher off and the task fits an unattended run: run `agy -p "Run the agent-handoff skill in mode in. Brief: .handoff/<file>.md"` in the background.
+- Attended work that needs command approvals: the paste line.
+
+Then a background `handoff.py wait` wakes Claude when the return arrives, and Claude runs mode `in` on it. A headless run soft-denies actions that need approval and still exits 0, so check the return and run the brief's `## Verify` yourself (https://antigravity.google/docs/cli/headless).
 
 Do not route anything through free third-party gateways (for example OmniRoute). The user parked that option on 2026-10-08 (security and data concerns).
 
@@ -89,7 +96,7 @@ The approval of the card is the user's instruction to act on it. Do not ask agai
 - **Build in a new session:** use `start_session` with `initiation: "user_asked"`, `context: "fresh"`, the card's `model` and `effort`, and the approved plan as the brief (goal, files, steps, verification). That session can only use a model and effort the same as or cheaper than this one. For a cloud session, run `git remote -v` first: it needs a github.com origin, or the start fails with "cannot clone this project".
 - **This session's own model:** the session tools refuse to change it (a session must not re-price its own turns). If a phase needs a **stronger** model than the current one, tell the user in one line to pick it in the model menu (CLI: `/model`, `/effort`) before that phase.
 - **Codex:** after the user approves the handoff in the card, run `codex exec`.
-- **Antigravity:** after the user approves the handoff in the card, run `agent-handoff` in mode `out` (watcher or paste line, then a background wait for the return). Do not run `agy`.
+- **Antigravity:** after the user approves the handoff in the card, run `agent-handoff` in mode `out` (watcher, headless `agy -p`, or paste line, then a background wait for the return). Run only the official, unmodified `agy` CLI, and never pass its tokens to other software.
 - **Every brief** (session, subagent, Codex or Antigravity) says how the worker checks its own work before it reports done, and contains: "If something you need is missing (a file, a secret, access, a tool), say exactly what and stop. Never mock, substitute or guess." A wrong brief otherwise fails quietly. A brief for a session also contains the line "Routing: this phase follows the approved routing card in `<plan file>`", so the worker does not write a second card.
 - **Canary first:** when one brief feeds several sessions, subagents or Codex jobs, start one, check its result, fix the brief if needed, then start the rest.
 - **Verify after start:** after `start_session`, check the session's model and effort (`get_session`). If they differ from the card, fix it or tell the user before the work goes on.
