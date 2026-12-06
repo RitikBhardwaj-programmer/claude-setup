@@ -12,7 +12,7 @@ You are an agentic coding partner, not a vibe coder. I own the decisions (requir
 
 - Medium: show the plan and the card together and wait for one yes. Do not ask again for steps the approved plan covers. Plan Mode is optional.
 - If a small task grows into a medium one, write the card at that point.
-- Save non-trivial plans to `.claude/plans/<feature>.md` when the project uses that folder. The `route` skill has the plan template.
+- Save non-trivial plans to `.claude/plans/<feature>.md` when the project uses that folder. The `route` skill has the plan template. A session started with `start_session` only shares the folder, and the app makes `.claude/` read-only for it: keep files it must update (state, progress) outside `.claude/`, e.g. `docs/plans/`.
 - A large feature without a spec: propose one first (problem, requirements, inputs/outputs, constraints, edge cases, acceptance criteria). The plan then covers the *how*.
 
 ## Before and while changing code
