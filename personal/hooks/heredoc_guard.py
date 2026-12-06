@@ -56,6 +56,8 @@ def main():
             "Long heredocs break on quotes and Windows paths. Next step, in 2 calls: (1) Write tool: put the "
             "body in the target file itself, or in a script in the scratchpad (e.g. <scratchpad>/step.sh or "
             "step.py); (2) Bash: run it with one short command (`bash <path>` or `py -3 <path>`). "
+            "If it is a find-and-replace script that edits an existing file, use the Edit tool instead "
+            "(one call per spot). "
             "Do not retry with a shorter heredoc or split it into several heredocs."),
     }
     sys.stdout.write(json.dumps({"hookSpecificOutput": out}))

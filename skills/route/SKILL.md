@@ -41,6 +41,7 @@ Rules:
 - **Keep a Haiku subagent's prompt under 100K tokens.** Haiku 5.5 costs 5× more per token above 100K. For a bigger read, split it across several Haiku subagents, each with its own part.
 - **Never run Sonnet at max effort.** Opus at max costs the same per task and scores higher. If a phase needs max effort, use Opus.
 - **Check this session's own model first.** "Main session" means this session at its current price. If this session runs a stronger model or effort than a phase needs (for example opus high for a sonnet build), give that phase to a new session or a subagent, not "main session".
+- **Fable needs usage credits on some plans** (on Pro it runs only through usage credits). If you put Fable in the card, write the fallback next to it ("fable high, else opus high"). If a Fable call fails with "requires usage credits", rerun that phase on the fallback; do not retry Fable.
 - **Do not use a model that is dominated** (another model scores higher and costs less per task). See `references/models.md`.
 
 ## Step 3: Codex handoff candidates
@@ -93,7 +94,7 @@ Keep the card to 3–6 rows. The user approves it together with the plan.
 
 The approval of the card is the user's instruction to act on it. Do not ask again.
 - **Subagents:** pass `model` and `effort` on each Agent call, as the card says.
-- **Build in a new session:** use `start_session` with `initiation: "user_asked"`, `context: "fresh"`, the card's `model` and `effort`, and the approved plan as the brief (goal, files, steps, verification). That session can only use a model and effort the same as or cheaper than this one. For a cloud session, run `git remote -v` first: it needs a github.com origin, or the start fails with "cannot clone this project".
+- **Build in a new session:** use `start_session` with `initiation: "user_asked"`, `context: "fresh"`, the card's `model` and `effort`, and the approved plan as the brief (goal, files, steps, verification). That session can only use a model and effort the same as or cheaper than this one. For a cloud session, run `git remote -v` first: it needs a github.com origin, or the start fails with "cannot clone this project". The new session cannot edit files under the project's `.claude/` folder (the app blocks it: "This session only shares the folder"). It may read the plan there, but any state or progress file it must update goes outside `.claude/` (for example `docs/plans/<feature>-state.md`); name that path in the brief.
 - **This session's own model:** the session tools refuse to change it (a session must not re-price its own turns). If a phase needs a **stronger** model than the current one, tell the user in one line to pick it in the model menu (CLI: `/model`, `/effort`) before that phase.
 - **Codex:** after the user approves the handoff in the card, run `codex exec`.
 - **Antigravity:** after the user approves the handoff in the card, run `agent-handoff` in mode `out` (watcher, headless `agy -p`, or paste line, then a background wait for the return). Run only the official, unmodified `agy` CLI, and never pass its tokens to other software.
