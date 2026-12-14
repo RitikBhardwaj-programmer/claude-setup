@@ -15,6 +15,13 @@ import sys
 MAX_BODY_LINES = 40
 # <<EOF, <<'EOF', <<"EOF", <<-EOF; not <<< (here-string)
 START = re.compile(r"(?<!<)<<(-?)[ \t]*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\2")
+# `>> file` redirect (append), e.g. `cat >> tests/test_x.py <<'EOF'`
+# Not `2>>err`, `&>>log` or `>> /dev/null`. Only checked on lines that open a heredoc, never in its body.
+APPEND = re.compile(r"(?<![0-9&>])>>[ \t]*(?!/dev/null)[^\s<>&|;]")
+
+
+def appends_to_file(command: str) -> bool:
+    return any(APPEND.search(line) for line in command.split("\n") if START.search(line))
 
 
 def longest_heredoc(command: str) -> int:
@@ -48,11 +55,17 @@ def main():
     body = longest_heredoc(command)
     if body <= MAX_BODY_LINES:
         return
+    # Retro 2026-12-14: most denials after the 12-06 fix were `cat >> existing_file <<'EOF'` appends.
+    append_hint = (
+        "This appends to an existing file: use the Edit tool with the file's last lines as old_string "
+        "(new text after them), or Read it and Write the whole file. "
+        if appends_to_file(command) else "")
     out = {
         "hookEventName": "PreToolUse",
         "permissionDecision": "deny",
         "permissionDecisionReason": (
             f"[heredoc-guard] This Bash command has a {body}-line heredoc (limit {MAX_BODY_LINES}). "
+            f"{append_hint}"
             "Long heredocs break on quotes and Windows paths. Next step, in 2 calls: (1) Write tool: put the "
             "body in the target file itself, or in a script in the scratchpad (e.g. <scratchpad>/step.sh or "
             "step.py); (2) Bash: run it with one short command (`bash <path>` or `py -3 <path>`). "
