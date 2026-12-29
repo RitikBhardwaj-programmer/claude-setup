@@ -41,7 +41,7 @@ Rules:
 - **Keep a Haiku subagent's prompt under 100K tokens.** Haiku 5.5 costs 5× more per token above 100K. For a bigger read, split it across several Haiku subagents, each with its own part.
 - **Never run Sonnet at max effort.** Opus 5.6 at medium has the same index score. If a phase needs more than Sonnet at high, use Opus.
 - **Check this session's own model first.** "Main session" means this session at its current price. If this session runs a stronger model or effort than a phase needs (for example opus high for a sonnet build), give that phase to a new session or a subagent, not "main session".
-- **Do not use Fable by default.** Opus 5.6 scores higher at every effort, at half the token price. Fable is a second try after Opus at high or xhigh failed. It needs usage credits on some plans (on Pro it runs only through usage credits). If you put Fable in the card, write the fallback next to it ("fable high, else opus high"). If a Fable call fails with "requires usage credits", rerun that phase on the fallback; do not retry Fable.
+- **Do not use Fable by default.** Opus 5.6 scores higher at every effort, at half the input and output price. Fable is a second try after Opus at high or xhigh failed. It needs usage credits on some plans (on Pro it runs only through usage credits). If you put Fable in the card, write the fallback next to it ("fable high, else opus high"). If a Fable call fails with "requires usage credits", rerun that phase on the fallback; do not retry Fable.
 - **Do not use a model that is dominated** (another model scores higher and costs less per task). See `references/models.md`.
 
 ## Step 3: Codex handoff candidates
