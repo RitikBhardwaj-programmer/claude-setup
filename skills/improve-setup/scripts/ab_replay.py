@@ -14,6 +14,9 @@ instructions, because Claude also loads CLAUDE.md files from parent folders (und
 put the A rules into both runs). Write prompts with relative paths: a replay can reach any path you name, and
 the allow rules and hooks of the config still apply. MCP servers are off unless you pass --with-mcp.
 
+Before anything else, --dry-run included, it reads the free /context report of both configs and stops if one does
+not load its CLAUDE.md and the files that it imports. Keep B directly in the home folder, not in a temp folder.
+
 Output (--out): results.md and results.json (the numbers), answers/ (final answer of each run, plus the file
 changes for a git folder, labelled X or Y at random) and key.json (which letter was A or B). Read answers/
 first, then the key.
@@ -151,6 +154,68 @@ def logged_in(exe, config: Path):
         return False
 
 
+def imported_files(rule_file: Path, seen=None):
+    """The rule file plus every existing file it imports with a line that is only `@path`."""
+    seen = [] if seen is None else seen
+    rule_file = rule_file.resolve()
+    if rule_file in seen or not rule_file.is_file():
+        return seen
+    seen.append(rule_file)
+    for line in rule_file.read_text(encoding="utf-8", errors="replace").splitlines():
+        if re.fullmatch(r"@\S.*", line.strip()):
+            target = Path(line.strip()[1:]).expanduser()
+            imported_files(target if target.is_absolute() else rule_file.parent / target, seen)
+    return seen
+
+
+def rule_text(f: Path):
+    """The rules in a file, without import lines and HTML comments, so equal rules compare equal."""
+    t = re.sub(r"<!--.*?-->", "", f.read_text(encoding="utf-8", errors="replace"), flags=re.S)
+    return re.sub(r"^\s*@\S.*$", "", t, flags=re.M).strip()
+
+
+def loaded_rules(exe, config: Path, cwd: Path):
+    """The user rule files that Claude really loads under this config, from its free /context report."""
+    r = subprocess.run([exe, "-p", "--output-format", "json", "--no-session-persistence", "--strict-mcp-config"],
+                       input="/context", cwd=cwd, env=replay_env(config), capture_output=True, text=True,
+                       encoding="utf-8", errors="replace", timeout=120)
+    d = parse_result(r.stdout)
+    report = str(d.get("result") or "")
+    if d.get("is_error") or d.get("total_cost_usd") or "System prompt" not in report:
+        raise ValueError(f"no usable /context report: {report[:200]!r}")
+    return [Path(p).resolve() for p in re.findall(r"^\| User \| (.+?) \| [^|]*\|\s*$", report, re.M)]
+
+
+def check_rules(exe, dirs, root: Path):
+    """Print the rule files of A and B. Return the problems that make a comparison worthless."""
+    problems, text = [], {}
+    root_is_new = not root.exists()
+    root.mkdir(parents=True, exist_ok=True)
+    try:
+        # an empty folder where the replays run: no project instructions, and none from a parent folder
+        with tempfile.TemporaryDirectory(prefix="rules", dir=root, ignore_cleanup_errors=True) as cwd:
+            for c, d in dirs.items():
+                try:
+                    loaded = loaded_rules(exe, d, Path(cwd))
+                except (OSError, ValueError, subprocess.TimeoutExpired) as e:
+                    problems.append(f"config {c}: cannot check its rules ({e})")
+                    continue
+                print(f"rules loaded by {c}: " + (", ".join(map(str, loaded)) or "NONE"))
+                problems += [f"config {c} does not load {f}" for f in imported_files(d / "CLAUDE.md")
+                             if f not in loaded]
+                text[c] = [t for t in map(rule_text, loaded) if t]
+    finally:
+        if root_is_new and root.is_dir() and not any(root.iterdir()):
+            root.rmdir()
+    if len(text) == 2 and not problems:
+        if bool(text["A"]) != bool(text["B"]):
+            problems.append("only one config loads any rules, so the replay would compare rules with no rules")
+        elif text["A"] == text["B"]:
+            print("NOTE: A and B load the same rule text. Correct for a skill test; wrong for a rule test: B's "
+                  "CLAUDE.md must import B's own edited copy, not the live file.")
+    return problems
+
+
 def parse_result(stdout: str):
     """The result object of `claude -p --output-format json` (verbose configs print a list of messages)."""
     data = json.loads(stdout)
@@ -279,6 +344,12 @@ def main(argv=None):
     for p in prompts:
         if str(p["cwd"]).replace("\\", "/").lower() in p["prompt"].replace("\\", "/").lower():
             print(f"WARNING: prompt {p['id']} names its real folder, so a replay can change the real files.")
+
+    problems = check_rules(exe, dirs, root)
+    if problems:
+        print("STOP, nothing ran:\n" + "\n".join(f"- {p}" for p in problems) +
+              "\nA config folder under the system temp folder may load no rules; put B directly in the home folder.")
+        return 2
 
     if a.dry_run:
         for p in prompts:
