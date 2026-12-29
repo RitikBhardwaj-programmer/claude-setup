@@ -26,7 +26,12 @@ covers_until: <ISO time with zone>
 ```
 Reading: <1–3 sentences: what moved, and whether the project or model mix explains it.>
 
-## Findings
+## Still open (from earlier retros, and today's findings beyond the first 3)
+| From | Finding | Still true? | Decision |
+|---|---|---|---|
+| <YYYY-MM-DD #n> | <symptom> | <yes / done / no longer true> | proposed, awaiting approval / approved, not built / built, not merged / built / rejected / not ranked |
+
+## New findings (at most 3)
 | # | Finding | Evidence | Root cause | Change | Target | Decision |
 |---|---|---|---|---|---|---|
 | 1 | <symptom> | <counts, example> | <cause> | <fix> | <CLAUDE.md / skill / hook / vault> | built / approved, not built / rejected / deferred |

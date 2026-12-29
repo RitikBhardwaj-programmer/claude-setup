@@ -62,6 +62,8 @@ Group symptoms by cause, not by tool. Example: three different shell failures ma
 - Before proposing, grep CLAUDE.md files, skills, hooks and notes for existing coverage.
 - If something covers it but fails, propose an **edit**, not a new item.
 - Do not re-propose items marked rejected in an earlier retro unless there is new evidence; if so, say what is new.
+- **Carry open items forward.** Collect every item in the last retros that is not finished: "proposed, awaiting approval", "approved, not built", "built, not merged" and "not ranked". Check whether each one is done or no longer true. List the ones that remain first, under their old retro date and number, without writing their evidence again. Step 6 offers them for approval together with the new findings.
+- **Add at most 3 new findings per retro**, the ones that cost the most. Give each further finding one row in the "Still open" table, with today's date and the decision "not ranked", so the next retro collects it. Exception: a security problem or possible data loss is always a full finding.
 
 ## 6. Propose; build nothing yet
 1. Show a ranked table: **#, finding, evidence (counts plus 1–2 examples), root cause, proposed change, target, effort (S/M/L), risk.** Put the cheapest high-value items first.

@@ -57,7 +57,9 @@ MPY SK/scripts/to_pdf.py reports/<name> --name Report-Name.pdf
 - To look at pages visually, render one to PNG and Read it: `MPY -c "import pypdfium2 as p; p.PdfDocument('X.pdf')[0].render(scale=0.6).to_pil().save('page1.png')"`.
 
 ## 6. Publish and deliver
-- Publish with the Artifact tool: `file_path` = `index.html`, `files` = the local images listed by build.py, plus an `icon` and a one-sentence `description`. Republish the same path to update it.
+- Publish `index.html` and the local images listed by build.py with the publish tool this session has:
+  - `Artifact` tool: `file_path` = `index.html`, `files` = the images, plus an `icon` and a one-sentence `description`. Republish the same path to update it.
+  - claude-artifacts `publish_files`: one `files` entry per file (`as` = served path, `path` = absolute local path), plus `title` and `icon`. To update, pass `slug` and `base_version`.
 - Send the PDF with SendUserFile (`display: attach`).
 - Tell the user the page is private until they share it.
 - Report what was checked and what was not.

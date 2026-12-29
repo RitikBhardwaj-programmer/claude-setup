@@ -1,4 +1,4 @@
-"""PreToolUse hook for the Artifact tool: scan what is about to be published for secrets.
+"""PreToolUse hook for the publish tools (Artifact, claude-artifacts publish_files): scan for secrets before publishing.
 
 Checks the page (file_path) and text files in `files` for:
   1. known secret formats (private keys, cloud/API tokens, password=..., JWTs), and
