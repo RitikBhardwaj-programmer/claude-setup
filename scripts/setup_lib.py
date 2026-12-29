@@ -3,7 +3,9 @@ import filecmp
 import json
 import os
 import shutil
+import socket
 import subprocess
+import time
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
@@ -355,7 +357,8 @@ def drift(with_personal: bool):
         found += bridge_drift()
         found += claude_mcp_drift()
         found += desktop_mcp_drift()
-        found += writer_task_drift()
+        for key in BASIC_MEMORY_TASKS:
+            found += task_drift(key)
     return found
 
 
@@ -415,23 +418,51 @@ def want_mcp_json(have: dict):
     return out
 
 
-# ---- basic-memory for Claude Code (user scope) and the single writer task ----
-# Every session starts its own basic-memory process. They are readers (no file watcher); one hidden
-# Task Scheduler process is the only watcher, so edits are not embedded by several processes at once.
+# ---- basic-memory for Claude Code (user scope) and the two shared servers ----
+# Two hidden Task Scheduler processes serve HTTP on localhost. The writer is the only file watcher, so edits are
+# not embedded by several processes at once. The reader answers all Claude Code sessions, because the writer's
+# searches stall while it indexes. Other apps still start their own stdio reader.
 
 CLAUDE_JSON = HOME / ".claude.json"
+BASIC_MEMORY_TASKS = ("basic_memory_writer", "basic_memory_reader")
+
+
+def task_port(key: str) -> str:
+    """The --port value of a shared basic-memory server in personal/setup.json."""
+    args = setup_key(key)["args"]
+    return args[args.index("--port") + 1]
+
+
+def task_listening(key: str, wait: float = 0) -> bool:
+    """True when the shared server's port accepts connections, retrying for up to `wait` seconds."""
+    end = time.monotonic() + wait
+    while True:
+        try:
+            socket.create_connection(("127.0.0.1", int(task_port(key))), timeout=2).close()
+            return True
+        except OSError:
+            if time.monotonic() >= end:
+                return False
+            time.sleep(0.5)
+
+
+def claude_code_server():
+    """Claude Code's basic-memory entry: the shared reader's URL, else the stdio server, else None."""
+    server = basic_memory_server()
+    if server and setup_key("basic_memory_reader"):
+        return {"type": "http", "url": f"http://127.0.0.1:{task_port('basic_memory_reader')}/mcp"}
+    return {"type": "stdio", **server} if server else None
 
 
 def claude_mcp_drift():
     """Drift finding for the user-scope basic-memory server in ~/.claude.json (read only; `claude mcp` writes it)."""
-    server = basic_memory_server()
-    if not server:
+    want = claude_code_server()
+    if not want:
         return []
     try:
         live = read_json_file(CLAUDE_JSON).get("mcpServers", {}).get("basic-memory")
     except ValueError:
         return ["~/.claude.json: invalid JSON"]
-    want = {"type": "stdio", **server}
     if not live or {k: live.get(k) for k in want} != want:
         return ["~/.claude.json: user-scope basic-memory MCP server missing or changed"]
     return []
@@ -464,11 +495,11 @@ def desktop_mcp_drift():
     return []
 
 
-def writer_task_action():
-    """(task name, executable, arguments) of the writer task, or None when not configured. conhost --headless
+def task_action(key: str):
+    """(task name, executable, arguments) of a shared server's task, or None when not configured. conhost --headless
     keeps it windowless; cmd sets the env vars because Task Scheduler actions cannot. No space before && : cmd
-    keeps it in the value ("true " fails pydantic's bool parsing and the writer exits)."""
-    cfg, server = setup_key("basic_memory_writer"), basic_memory_server()
+    keeps it in the value ("true " fails pydantic's bool parsing and the server exits)."""
+    cfg, server = setup_key(key), basic_memory_server()
     if not cfg or not server:
         return None
     sets = "".join(f"set {k}={v}&& " for k, v in cfg.get("env", {}).items())
@@ -487,13 +518,15 @@ def live_task_action(name: str):
     return a["Execute"], a["Arguments"]
 
 
-def writer_task_drift():
-    want = writer_task_action()
+def task_drift(key: str):
+    want = task_action(key)
     if not want:
         return []
     name, exe, args = want
     if live_task_action(name) != (exe, args):
-        return [f"Task Scheduler: {name} (basic-memory writer) missing or changed"]
+        return [f"Task Scheduler: {name} (shared basic-memory server) missing or changed"]
+    if not task_listening(key):
+        return [f"Task Scheduler: {name} (shared basic-memory server) is not answering on port {task_port(key)}"]
     return []
 
 
