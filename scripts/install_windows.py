@@ -12,6 +12,7 @@ skill that is not in this repo (reported, not deleted).
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -19,11 +20,11 @@ from datetime import datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from setup_lib import (BRIDGE_JSON, CLAUDE_DESKTOP_JSON, CLAUDE_JSON, CODEX_AGENTS, DEST, GEMINI_CONFIG,  # noqa: E402
-                       HOME, IGNORE, LOCAL_MARKETPLACES, LOCAL_PLUGIN_DIRS, PERSONAL, local_plugin_drift, PLUGINS, agent_sources, basic_memory_server, claude_mcp_drift,
+from setup_lib import (BASIC_MEMORY_TASKS, BRIDGE_JSON, CLAUDE_DESKTOP_JSON, CLAUDE_JSON, CODEX_AGENTS, DEST, GEMINI_CONFIG,  # noqa: E402
+                       HOME, IGNORE, LOCAL_MARKETPLACES, LOCAL_PLUGIN_DIRS, PERSONAL, local_plugin_drift, PLUGINS, agent_sources, claude_code_server, claude_mcp_drift,
                        compose_claude_md, drift, env_block, hook_sources, hooks_block, installed_plugins, is_link, merge_block,
-                       missing_allow_rules, read_json_file, retired_allow_rules, retired_present, skill_overrides_block, skill_sources, stale_checkout_warning, want_mcp_json, writer_task_action,
-                       writer_task_drift, dirty_tree_note, rule_sources)
+                       missing_allow_rules, read_json_file, retired_allow_rules, retired_present, skill_overrides_block, skill_sources, stale_checkout_warning, want_mcp_json, live_task_action, task_action,
+                       task_drift, task_listening, task_port, dirty_tree_note, rule_sources)
 
 
 def main():
@@ -219,10 +220,41 @@ def main():
         else:
             print("NOTE: ~/.gemini/config not found; skipped Antigravity skills.json, MCP config and watcher sidecar.")
 
-        # 7. basic-memory: Claude Code user-scope server (via the `claude` CLI, which owns ~/.claude.json) and
-        # the single writer task. Running sessions keep their old server until they restart.
-        server = basic_memory_server()
-        if server and claude_mcp_drift():
+        # 7. basic-memory: the shared writer and reader tasks, then Claude Code's user-scope server (via the `claude`
+        # CLI, which owns ~/.claude.json). Running sessions keep their old server until they restart.
+        for key in BASIC_MEMORY_TASKS:
+            if not task_drift(key):
+                continue
+            name, exe, args = task_action(key)
+            actions.append(f"Task Scheduler: {name}")
+            if not a.dry_run:
+                # stopping the task ends conhost, not basic-memory.exe under it, which would keep the port. Match this
+                # server's ports (new, and the registered one if it changed) so the other server keeps running.
+                old = re.search(r"--port (\d+)", (live_task_action(name) or ("", ""))[1])
+                ports = "|".join({task_port(key), *(old.groups() if old else ())})
+                q = lambda s: s.replace("'", "''")  # noqa: E731  (PowerShell single-quoted string)
+                ps = (f"$a = New-ScheduledTaskAction -Execute '{q(exe)}' -Argument '{q(args)}'; "
+                      "$t = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME; "
+                      "$s = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -RestartCount 3 "
+                      "-RestartInterval (New-TimeSpan -Minutes 1) -MultipleInstances IgnoreNew "
+                      "-AllowStartIfOnBatteries -DontStopIfGoingOnBatteries; "
+                      f"Stop-ScheduledTask -TaskName '{name}' -ErrorAction SilentlyContinue; "
+                      "Get-CimInstance Win32_Process -Filter \"Name='basic-memory.exe'\" | Where-Object "
+                      f"{{ $_.CommandLine -match 'streamable-http.*--port ({ports})(\\D|$)' }} | ForEach-Object "
+                      "{ Stop-Process -Id $_.ProcessId -Force }; "
+                      f"Register-ScheduledTask -TaskName '{name}' -Action $a -Trigger $t -Settings $s -Force "
+                      "-Description 'Shared basic-memory server for the Brain vault (claude-setup)' "
+                      f"| Out-Null; Start-ScheduledTask -TaskName '{name}'")
+                r = subprocess.run(["powershell", "-NoProfile", "-Command", ps], capture_output=True, text=True,
+                                   encoding="utf-8")
+                if r.returncode != 0:
+                    print(f"WARNING: could not register task {name}: {(r.stderr or r.stdout).strip()}")
+                elif not task_listening(key, wait=45):
+                    print(f"WARNING: {name} does not answer on port {task_port(key)}")
+        server = claude_code_server()
+        if server and server["type"] == "http" and not a.dry_run and not task_listening("basic_memory_reader"):
+            print("WARNING: the shared basic-memory reader is not running; left Claude Code's MCP entry as it was.")
+        elif server and claude_mcp_drift():
             claude = shutil.which("claude")
             if not claude:
                 print("NOTE: `claude` CLI not found; set the basic-memory MCP server by hand (see README).")
@@ -232,7 +264,7 @@ def main():
                 if not a.dry_run:
                     subprocess.run([claude, "mcp", "remove", "basic-memory", "-s", "user"], capture_output=True)
                     r = subprocess.run([claude, "mcp", "add-json", "basic-memory",
-                                        json.dumps({"type": "stdio", **server}), "-s", "user"],
+                                        json.dumps(server), "-s", "user"],
                                        capture_output=True, text=True, encoding="utf-8")
                     if r.returncode != 0:
                         print(f"WARNING: claude mcp add-json failed: {(r.stderr or r.stdout).strip()}")
@@ -252,29 +284,6 @@ def main():
                     CLAUDE_DESKTOP_JSON.write_text(json.dumps(want, indent=2) + "\n", encoding="utf-8")
                     print("NOTE: Claude Desktop rewrites its config while it runs; quit it from the tray and reopen "
                           "it, then run check_drift.py.")
-        task = writer_task_action()
-        if task and writer_task_drift():
-            name, exe, args = task
-            actions.append(f"Task Scheduler: {name}")
-            if not a.dry_run:
-                q = lambda s: s.replace("'", "''")  # noqa: E731  (PowerShell single-quoted string)
-                ps = (f"$a = New-ScheduledTaskAction -Execute '{q(exe)}' -Argument '{q(args)}'; "
-                      "$t = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME; "
-                      "$s = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -RestartCount 3 "
-                      "-RestartInterval (New-TimeSpan -Minutes 1) -MultipleInstances IgnoreNew "
-                      "-AllowStartIfOnBatteries -DontStopIfGoingOnBatteries; "
-                      f"Stop-ScheduledTask -TaskName '{name}' -ErrorAction SilentlyContinue; "
-                      # stopping the task ends conhost, not basic-memory.exe under it, which would keep the port
-                      "Get-CimInstance Win32_Process -Filter \"Name='basic-memory.exe'\" | Where-Object "
-                      "{ $_.CommandLine -like '*streamable-http*' } | ForEach-Object { Stop-Process -Id $_.ProcessId "
-                      "-Force }; "
-                      f"Register-ScheduledTask -TaskName '{name}' -Action $a -Trigger $t -Settings $s -Force "
-                      "-Description 'basic-memory: the only process that watches the Brain vault (claude-setup)' "
-                      f"| Out-Null; Start-ScheduledTask -TaskName '{name}'")
-                r = subprocess.run(["powershell", "-NoProfile", "-Command", ps], capture_output=True, text=True,
-                                   encoding="utf-8")
-                if r.returncode != 0:
-                    print(f"WARNING: could not register task {name}: {(r.stderr or r.stdout).strip()}")
 
     print(("DRY RUN - would install: " if a.dry_run else "Installed: ") + ", ".join(actions))
     if backed and not a.dry_run:

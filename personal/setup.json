@@ -37,5 +37,24 @@
     "env": {
       "BASIC_MEMORY_INDEX_CHANGES": "true"
     }
+  },
+  "basic_memory_reader": {
+    "_comment": "The one server that all Claude Code sessions share over HTTP (a stdio server per session reserved ~0.7 GB each). Not the writer: its searches stall while it indexes. Claude Code's URL comes from --port here. Without this key, Claude Code goes back to basic_memory_mcp (stdio).",
+    "task_name": "BasicMemoryReader",
+    "args": [
+      "mcp",
+      "--project",
+      "brain",
+      "--transport",
+      "streamable-http",
+      "--host",
+      "127.0.0.1",
+      "--port",
+      "8766"
+    ],
+    "env": {
+      "BASIC_MEMORY_INDEX_CHANGES": "false",
+      "BASIC_MEMORY_AUTO_UPDATE": "false"
+    }
   }
 }

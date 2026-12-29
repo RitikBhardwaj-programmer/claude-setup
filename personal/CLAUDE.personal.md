@@ -17,7 +17,7 @@ When I bring an idea or ask to build, automate or add something new ("I want to.
 - Write scripts longer than ~15 lines, or with Windows backslash paths, to a scratchpad file with the Write tool. Don't use heredocs or `python -c` for them. To change an existing file, use the Edit tool (one call per spot), not a Python find-and-replace script. To append more than ~15 lines to an existing file (tests, CSS), use Edit with the file's last lines as `old_string`, not `cat >> file <<EOF`. To create a file of more than ~15 lines, even a scratchpad script, use Write, not `cat > file <<EOF`. The same goes for multi-line `sh -c` strings passed from PowerShell to docker: put the script in a file and mount or copy it.
 - To read a PDF, follow the pdf-router hook's Marker command (marker venv Python). Bare `py -3` has no `fitz`/PyMuPDF. To write PDFs, use `C:/Users/DELL/.claude/tools/pdf-venv/Scripts/python.exe` (`reportlab`, `pypdf`).
 - If a file shows `â†’`/`â€“`, it is UTF-8 saved as cp1252: repair it with `line.encode("cp1252").decode("utf-8")`, after a backup.
-- Port 8765 belongs to the basic-memory writer. Use another port for dev servers.
+- Ports 8765 and 8766 belong to the basic-memory writer and shared reader. Use another port for dev servers.
 - Git has `core.longpaths=true` globally (set 2026-11-24), so a clone with paths over 260 characters works. If "Filename too long" still appears, check `git config --global core.longpaths`.
 
 ## Knowledge base (Brain vault)
