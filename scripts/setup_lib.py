@@ -303,7 +303,7 @@ def drift(with_personal: bool):
     retired = set(retired_present())
     for r in sorted(retired):
         found.append(f"{r}: retired by the repo but still in ~/.claude (run the installer)")
-    for extra in sorted(live_skills - set(srcs) - {"synced"}):
+    for extra in sorted(live_skills - set(srcs) - {"synced", ".trash"}):  # both belong to the Claude app
         if f"skills/{extra}" not in retired:
             found.append(f"skills/{extra}: exists in ~/.claude but not in the repo")
     for a in agent_sources():
